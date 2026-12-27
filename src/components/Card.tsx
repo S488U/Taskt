@@ -8,9 +8,9 @@ import Animated, { Extrapolation, interpolate, useAnimatedStyle, SharedValue } f
 import AppText from "./AppText";
 import CheckBox from "./CheckBox";
 import PatternPill from "./PatternPill";
+import { EXPRESSIVE_GAP, getExpressiveRadii, type ExpressiveRadii } from "./ExpressiveItem";
 
 // utils
-import { cardShadow } from "../utils/customShadow";
 import type { TaskEntity } from "../features/tasks/task.types";
 
 const AnimatedMaterialIcons = Animated.createAnimatedComponent(MaterialIcons);
@@ -19,12 +19,18 @@ interface RightActionProps {
 	progress: SharedValue<number>;
 	dragX: SharedValue<number>;
 	cardWidth: number;
+	radii: ExpressiveRadii;
 }
 
-const RightAction: React.FC<RightActionProps> = ({ progress, dragX, cardWidth }) => {
+const SWIPE_GAP = 6;
+
+const RightAction: React.FC<RightActionProps> = ({ progress, dragX, cardWidth, radii }) => {
 	const panelAnimatedStyle = useAnimatedStyle(() => {
-		const revealedWidth = Math.min(Math.max(-dragX.value, 0), cardWidth);
-		return { width: revealedWidth };
+		const revealedWidth = Math.min(Math.max(-dragX.value - SWIPE_GAP, 0), Math.max(cardWidth - SWIPE_GAP, 0));
+		return {
+			width: revealedWidth,
+			opacity: interpolate(Math.max(-dragX.value, 0), [0, 12], [0, 1], Extrapolation.CLAMP),
+		};
 	});
 
 	const binAnimatedStyle = useAnimatedStyle(() => {
@@ -67,10 +73,10 @@ const RightAction: React.FC<RightActionProps> = ({ progress, dragX, cardWidth })
 					panelAnimatedStyle,
 					{
 						overflow: "hidden",
-						borderTopRightRadius: 16,
-						borderBottomRightRadius: 16,
-						borderTopLeftRadius: 0,
-						borderBottomLeftRadius: 0,
+						borderTopRightRadius: radii.borderTopRightRadius,
+						borderBottomRightRadius: radii.borderBottomRightRadius,
+						borderTopLeftRadius: 20,
+						borderBottomLeftRadius: 20,
 						backgroundColor: "#EF4444",
 						height: "100%",
 					},
@@ -99,13 +105,26 @@ const RightAction: React.FC<RightActionProps> = ({ progress, dragX, cardWidth })
 export interface CardProps {
 	item: TaskEntity;
 	checked?: boolean;
+	isFirst?: boolean;
+	isLast?: boolean;
+	bottomGap?: number;
 	onDelete?: (id: string) => void;
 	onToggle?: (id: string, nextValue: boolean) => void;
 	onPress?: (task: TaskEntity) => void;
 }
 
-const Card: React.FC<CardProps> = ({ item, checked: propsChecked, onDelete, onToggle, onPress }) => {
+const Card: React.FC<CardProps> = ({
+	item,
+	checked: propsChecked,
+	isFirst = true,
+	isLast = true,
+	bottomGap,
+	onDelete,
+	onToggle,
+	onPress,
+}) => {
 	const [cardWidth, setCardWidth] = useState(0);
+	const [isPressed, setIsPressed] = useState(false);
 
 	const onLayout = useCallback((e: LayoutChangeEvent) => {
 		const newWidth = e.nativeEvent.layout.width;
@@ -119,10 +138,13 @@ const Card: React.FC<CardProps> = ({ item, checked: propsChecked, onDelete, onTo
 	const title = item.title?.trim() || "";
 	const desc = item.description?.trim();
 	const pattern = item.kind ? (item.kind === "one_time" ? "one-time" : "recurring") : "one-time";
+	const radii = getExpressiveRadii(isFirst, isLast);
 
-	const strikeThroughText = checked ? "line-through text-text/20" : "";
-	const strikeSubText = checked ? "line-through text-secondary/20" : "text-secondary";
-	const strikeBg = checked ? "bg-background" : "bg-surface";
+	const strikeThroughText = checked ? "line-through text-text/35" : "";
+	const strikeSubText = checked ? "line-through text-secondary/45" : "text-secondary";
+	const surfaceBg = checked ? "#E5EAF1" : "#FFFFFF";
+	const pressedBg = checked ? "#DAE0E9" : "#EEF2FF";
+	const spacingBottom = bottomGap !== undefined ? bottomGap : isLast ? 0 : EXPRESSIVE_GAP;
 
 	const handleToggle = (nextValue: boolean) => {
 		onToggle?.(id, nextValue);
@@ -133,30 +155,36 @@ const Card: React.FC<CardProps> = ({ item, checked: propsChecked, onDelete, onTo
 			key={item.id}
 			overshootRight={false}
 			rightThreshold={cardWidth > 0 ? cardWidth * 0.75 : 200}
-			containerStyle={{ overflow: "visible", marginBottom: 8 }}
-			childrenContainerStyle={{ overflow: "visible" }}
+			containerStyle={{
+				marginBottom: spacingBottom,
+				overflow: "hidden",
+				...radii,
+			}}
 			onSwipeableOpen={() => {
 				onDelete?.(id);
 			}}
 			renderRightActions={(progress, dragX) => (
-				<RightAction progress={progress} dragX={dragX} cardWidth={cardWidth} />
+				<RightAction progress={progress} dragX={dragX} cardWidth={cardWidth} radii={radii} />
 			)}
 		>
-			<View
+			<Pressable
 				onLayout={onLayout}
-				style={checked ? undefined : cardShadow}
-				className={`${strikeBg} border-border w-full flex-row items-center gap-3 rounded-2xl px-4 py-[18px]`}
+				onPress={() => onPress?.(item)}
+				onPressIn={() => setIsPressed(true)}
+				onPressOut={() => setIsPressed(false)}
+				style={{
+					...radii,
+					backgroundColor: isPressed ? pressedBg : surfaceBg,
+				}}
+				className="w-full flex-row items-center gap-3 px-4 py-[18px]"
 			>
 				<CheckBox value={checked} onChange={handleToggle} />
-				<Pressable
-					onPress={() => onPress?.(item)}
-					className={`${strikeBg} flex-1 flex-row items-center gap-3.5`}
-				>
+				<View className="flex-1 flex-row items-center gap-3.5">
 					<View className="flex-1 justify-center">
 						<AppText
 							numberOfLines={2}
 							ellipsizeMode="tail"
-							className={`${strikeThroughText} font-interMedium text-text text-base leading-5 capitalize`}
+							className={`${strikeThroughText} font-interMedium text-text text-lg leading-6 capitalize`}
 						>
 							{title}
 						</AppText>
@@ -165,7 +193,7 @@ const Card: React.FC<CardProps> = ({ item, checked: propsChecked, onDelete, onTo
 							<AppText
 								numberOfLines={2}
 								ellipsizeMode="tail"
-								className={`${strikeSubText} text-secondary mt-0.5 text-sm leading-[19px]`}
+								className={`${strikeSubText} text-secondary mt-0.5 text-sm leading-5`}
 							>
 								{desc}
 							</AppText>
@@ -173,8 +201,8 @@ const Card: React.FC<CardProps> = ({ item, checked: propsChecked, onDelete, onTo
 					</View>
 
 					<PatternPill pattern={pattern} checked={checked} />
-				</Pressable>
-			</View>
+				</View>
+			</Pressable>
 		</Swipeable>
 	);
 };
@@ -183,6 +211,9 @@ export default memo(Card, (prev, next) => {
 	return (
 		prev.item.id === next.item.id &&
 		prev.checked === next.checked &&
+		prev.isFirst === next.isFirst &&
+		prev.isLast === next.isLast &&
+		prev.bottomGap === next.bottomGap &&
 		prev.item.status === next.item.status &&
 		prev.item.title === next.item.title &&
 		prev.item.description === next.item.description &&
