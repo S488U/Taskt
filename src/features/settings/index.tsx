@@ -1,13 +1,21 @@
-import React, { useState } from "react";
-import { View, Pressable, ScrollView, Modal, Share, Alert } from "react-native";
-import { router } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
+import { View, Pressable, ScrollView, Modal, Share, Alert, AppState, Platform } from "react-native";
+import { router, useFocusEffect } from "expo-router";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 
 import AppText from "../../components/AppText";
 import Header from "../../components/Header";
 import ToggleSwitch from "../../components/ToggleSwitch";
 import { useSettings } from "../../context/SettingsContext";
-import { requestBatteryOptimizationExemption, cancelAllReminders } from "../../utils/notificationService";
+import {
+	isBatteryOptimizationExempt,
+	requestBatteryOptimizationExemption,
+	openBatteryOptimizationSettings,
+	hasExactAlarmPermission,
+	requestExactAlarmPermission,
+	openExactAlarmSettings,
+	cancelAllReminders,
+} from "../../utils/notificationService";
 import { taskService } from "../../db/taskService";
 import { triggerHaptic } from "../../utils/haptics";
 
@@ -29,6 +37,67 @@ const SettingsPage = () => {
 	const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 	const [showTermsModal, setShowTermsModal] = useState(false);
 	const [isClearing, setIsClearing] = useState(false);
+	const [bgRemindersEnabled, setBgRemindersEnabled] = useState(false);
+	const [exactAlarmsEnabled, setExactAlarmsEnabled] = useState(false);
+	const [isUpdatingReminderSettings, setIsUpdatingReminderSettings] = useState(false);
+
+	const isAndroid = Platform.OS === "android";
+	const supportsExactAlarmSetting = isAndroid && typeof Platform.Version === "number" && Platform.Version >= 31;
+
+	const refreshSystemReminderStatus = useCallback(async () => {
+		if (!isAndroid) return;
+		const [bgExempt, exactGranted] = await Promise.all([isBatteryOptimizationExempt(), hasExactAlarmPermission()]);
+		setBgRemindersEnabled(bgExempt);
+		setExactAlarmsEnabled(exactGranted);
+	}, [isAndroid]);
+
+	useFocusEffect(
+		useCallback(() => {
+			refreshSystemReminderStatus();
+		}, [refreshSystemReminderStatus])
+	);
+
+	useEffect(() => {
+		if (!isAndroid) return;
+		const subscription = AppState.addEventListener("change", (nextState) => {
+			if (nextState === "active") {
+				refreshSystemReminderStatus();
+			}
+		});
+		return () => subscription.remove();
+	}, [isAndroid, refreshSystemReminderStatus]);
+
+	const handleToggleBackgroundReminders = async (nextValue: boolean) => {
+		if (isUpdatingReminderSettings) return;
+		try {
+			setIsUpdatingReminderSettings(true);
+			triggerHaptic(hapticsEnabled);
+			if (nextValue) {
+				await requestBatteryOptimizationExemption();
+			} else {
+				await openBatteryOptimizationSettings();
+			}
+			await refreshSystemReminderStatus();
+		} finally {
+			setIsUpdatingReminderSettings(false);
+		}
+	};
+
+	const handleToggleExactAlarms = async (nextValue: boolean) => {
+		if (isUpdatingReminderSettings) return;
+		try {
+			setIsUpdatingReminderSettings(true);
+			triggerHaptic(hapticsEnabled);
+			if (nextValue) {
+				await requestExactAlarmPermission();
+			} else {
+				await openExactAlarmSettings();
+			}
+			await refreshSystemReminderStatus();
+		} finally {
+			setIsUpdatingReminderSettings(false);
+		}
+	};
 
 	const handleExportTasks = async () => {
 		try {
@@ -134,7 +203,9 @@ const SettingsPage = () => {
 						{/* Hide Recurring Calendar Dots */}
 						<View className="flex-row items-center justify-between p-4">
 							<View className="flex-1 pr-3">
-								<AppText className="font-interMedium text-text text-base">Hide Repeating Calendar Dots</AppText>
+								<AppText className="font-interMedium text-text text-base">
+									Hide Repeating Calendar Dots
+								</AppText>
 								<AppText className="text-secondary font-inter text-xs">
 									Only show calendar dot markers for one-time tasks
 								</AppText>
@@ -157,7 +228,9 @@ const SettingsPage = () => {
 					</AppText>
 					<View className="border-border bg-surface overflow-hidden rounded-2xl border">
 						{/* Haptic Feedback */}
-						<View className="border-border flex-row items-center justify-between border-b p-4">
+						<View
+							className={`${isAndroid ? "border-border border-b" : ""} flex-row items-center justify-between p-4`}
+						>
 							<View className="flex-1 pr-3">
 								<AppText className="font-interMedium text-text text-base">Haptic Feedback</AppText>
 								<AppText className="text-secondary font-inter text-xs">
@@ -173,22 +246,47 @@ const SettingsPage = () => {
 							/>
 						</View>
 
-						{/* Background Reminders */}
-						<Pressable
-							onPress={() => {
-								triggerHaptic(hapticsEnabled);
-								requestBatteryOptimizationExemption();
-							}}
-							className="flex-row items-center justify-between p-4 active:bg-slate-50"
-						>
-							<View className="flex-1 pr-3">
-								<AppText className="font-interMedium text-text text-base">Background Reminders</AppText>
-								<AppText className="text-secondary font-inter text-xs">
-									Ensure alarms fire reliably when the phone is locked or closed
-								</AppText>
+						{/* Background Reminders (Android) */}
+						{isAndroid && (
+							<View
+								className={`${supportsExactAlarmSetting ? "border-border border-b" : ""} flex-row items-center justify-between p-4`}
+							>
+								<View className="flex-1 pr-3">
+									<AppText className="font-interMedium text-text text-base">
+										Background Reminders
+									</AppText>
+									<AppText className="text-secondary font-inter text-xs">
+										{bgRemindersEnabled
+											? "Unrestricted — alarms stay active in the background"
+											: "Restricted by battery optimization — reminders may be killed"}
+									</AppText>
+								</View>
+								<ToggleSwitch
+									value={bgRemindersEnabled}
+									disabled={isUpdatingReminderSettings}
+									onValueChange={handleToggleBackgroundReminders}
+								/>
 							</View>
-							<MaterialIcons name="chevron-right" size={24} color="#64748B" />
-						</Pressable>
+						)}
+
+						{/* Exact Alarms (Android 12+) */}
+						{supportsExactAlarmSetting && (
+							<View className="flex-row items-center justify-between p-4">
+								<View className="flex-1 pr-3">
+									<AppText className="font-interMedium text-text text-base">Exact Alarms</AppText>
+									<AppText className="text-secondary font-inter text-xs">
+										{exactAlarmsEnabled
+											? "Reminders fire at the exact scheduled minute"
+											: "Alarms may be delayed by Android to save battery"}
+									</AppText>
+								</View>
+								<ToggleSwitch
+									value={exactAlarmsEnabled}
+									disabled={isUpdatingReminderSettings}
+									onValueChange={handleToggleExactAlarms}
+								/>
+							</View>
+						)}
 					</View>
 				</View>
 
