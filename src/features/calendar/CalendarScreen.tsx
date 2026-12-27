@@ -7,6 +7,7 @@ import { Temporal } from "@js-temporal/polyfill";
 // components
 import AppText from "../../components/AppText";
 import Card from "../../components/Card";
+import { EXPRESSIVE_GAP } from "../../components/ExpressiveItem";
 
 // services & utils
 import { taskService } from "../../db/taskService";
@@ -243,23 +244,35 @@ const CalendarScreen = () => {
 	const keyExtractor = useCallback((item: TaskEntity) => item.id, []);
 
 	const renderItem = useCallback(
-		({ item }: { item: TaskEntity }) => (
-			<Card
-				item={item}
-				checked={isTaskDoneOnSelectedDate(item)}
-				onDelete={handleDelete}
-				onToggle={handleToggle}
-				onPress={handleViewTask}
-			/>
-		),
-		[handleDelete, handleToggle, handleViewTask, isTaskDoneOnSelectedDate]
+		({ item, index }: { item: TaskEntity; index: number }) => {
+			const done = isTaskDoneOnSelectedDate(item);
+			const prevItem = index > 0 ? tasksForSelectedDate[index - 1] : undefined;
+			const nextItem = index < tasksForSelectedDate.length - 1 ? tasksForSelectedDate[index + 1] : undefined;
+			const isFirst = !prevItem || isTaskDoneOnSelectedDate(prevItem) !== done;
+			const isLast = !nextItem || isTaskDoneOnSelectedDate(nextItem) !== done;
+			const bottomGap = !nextItem ? 0 : isLast ? 14 : EXPRESSIVE_GAP;
+
+			return (
+				<Card
+					item={item}
+					checked={done}
+					isFirst={isFirst}
+					isLast={isLast}
+					bottomGap={bottomGap}
+					onDelete={handleDelete}
+					onToggle={handleToggle}
+					onPress={handleViewTask}
+				/>
+			);
+		},
+		[handleDelete, handleToggle, handleViewTask, isTaskDoneOnSelectedDate, tasksForSelectedDate]
 	);
 
 	const isSelectedToday = selectedDateStr === todayStr;
 	const selectedDateLabel = isSelectedToday ? "Today" : formatSelectedDate(selectedDate);
 
 	return (
-		<View className="bg-background flex-1 px-4 pt-3">
+		<View style={{ backgroundColor: "#EEF1F6" }} className="flex-1 px-4 pt-3">
 			{/* Top Bar: Title + Today Pill */}
 			<View className="flex-row items-center justify-between pb-3">
 				<AppText className="font-interBold text-text text-3xl">Calendar</AppText>
@@ -437,7 +450,7 @@ const CalendarScreen = () => {
 					data={tasksForSelectedDate}
 					keyExtractor={keyExtractor}
 					renderItem={renderItem}
-					contentContainerClassName="flex flex-col gap-2 pb-6 px-1 pt-1"
+					contentContainerClassName="flex flex-col pb-6 px-1 pt-1"
 					showsVerticalScrollIndicator={false}
 					removeClippedSubviews={true}
 					maxToRenderPerBatch={8}
