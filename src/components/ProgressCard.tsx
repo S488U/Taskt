@@ -29,14 +29,14 @@ const ProgressCard: React.FC<ProgressCardProps> = ({ todoExtra }) => {
 	}));
 
 	return (
-		<Animated.View style={cardAnimatedStyle} className="mb-5 w-full">
-			<View className="border-secondary/20 bg-primary/10 my-3 w-full flex-row items-center justify-between rounded-3xl border p-4">
-				<View className="flex-col gap-y-1">
-					<Text className="font-interMedium text-primary text-lg">YOUR PROGRESS</Text>
+		<Animated.View style={cardAnimatedStyle} className="w-full">
+			<View className="bg-primary/10 w-full flex-row items-center justify-between rounded-3xl px-5 py-4">
+				<View className="flex-1 flex-col gap-y-1 pr-3">
+					<Text className="font-interSBold text-primary text-xs tracking-wider uppercase">Your Progress</Text>
 					{displayPercent !== 0 ? (
-						<Text className="font-interSBold text-xl">{displayPercent}% of tasks completed</Text>
+						<Text className="font-interSBold text-text text-xl">{displayPercent}% of tasks completed</Text>
 					) : (
-						<Text className="font-interSBold text-xl">Do a task to get completed!</Text>
+						<Text className="font-interSBold text-text text-xl">Do a task to get completed!</Text>
 					)}
 				</View>
 				<View>

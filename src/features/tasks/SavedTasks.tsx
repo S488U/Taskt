@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Temporal } from "@js-temporal/polyfill";
 
@@ -283,21 +283,27 @@ const SavedTasks = () => {
 	// State 3: Active Task List
 	return (
 		<>
-			{showProgressCard && <ProgressCard todoExtra={todoExtra} />}
+			{showProgressCard && (
+				<View style={{ marginBottom: 16 }}>
+					<ProgressCard todoExtra={todoExtra} />
+				</View>
+			)}
 
-			<View className="mb-3 flex-row items-center justify-between px-2">
+			<View className="mb-3 flex-row items-center justify-between px-1">
 				<AppText className="font-interBold text-text text-xl capitalize">
 					{viewAll ? "all tasks" : "daily tasks"}
 				</AppText>
-				<AppText
+				<Pressable
 					onPress={() => {
 						triggerHaptic(hapticsEnabled, "selection");
 						setViewAll((prev) => !prev);
 					}}
-					className="font-interSBold text-primary text-base capitalize"
+					className="bg-surface rounded-full px-3.5 py-1.5 active:bg-indigo-50"
 				>
-					{viewAll ? "View Today" : "View All"}
-				</AppText>
+					<AppText className="font-interSBold text-primary text-xs">
+						{viewAll ? "View Today" : "View All"}
+					</AppText>
+				</Pressable>
 			</View>
 			<ScrollView
 				className="flex-1"
