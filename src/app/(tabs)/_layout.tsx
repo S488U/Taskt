@@ -1,9 +1,8 @@
-import { useEffect } from "react";
-import { View, Pressable, Text } from "react-native";
+import { useState } from "react";
+import { Animated, View, Pressable, Text } from "react-native";
 import { TopTabs, type MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { useSettings } from "../../context/SettingsContext";
 import { triggerHaptic } from "../../utils/haptics";
 
@@ -19,83 +18,96 @@ const TAB_CONFIG: Record<string, TabIconConfig> = {
 	settings: { name: "settings-outline", focusedName: "settings", label: "Settings" },
 };
 
-const AnimatedTabIcon = ({
-	name,
-	focusedName,
-	focused,
-}: {
-	name: keyof typeof Ionicons.glyphMap;
-	focusedName: keyof typeof Ionicons.glyphMap;
-	focused: boolean;
-}) => {
-	const scaleX = useSharedValue(focused ? 1 : 0.3);
-	const opacity = useSharedValue(focused ? 1 : 0);
+const PILL_WIDTH = 58;
+const PILL_HEIGHT = 32;
+const ICON_ROW_TOP = 8;
 
-	useEffect(() => {
-		if (focused) {
-			scaleX.value = withSpring(1, { damping: 14, stiffness: 160 });
-			opacity.value = withTiming(1, { duration: 160 });
-		} else {
-			scaleX.value = withTiming(0.3, { duration: 140 });
-			opacity.value = withTiming(0, { duration: 140 });
-		}
-	}, [focused, scaleX, opacity]);
-
-	const pillAnimatedStyle = useAnimatedStyle(() => ({
-		transform: [{ scaleX: scaleX.value }],
-		opacity: opacity.value,
-	}));
-
-	return (
-		<View
-			style={{
-				width: 58,
-				height: 32,
-				alignItems: "center",
-				justifyContent: "center",
-			}}
-		>
-			<Animated.View
-				style={[
-					{
-						position: "absolute",
-						width: 58,
-						height: 32,
-						borderRadius: 16,
-						backgroundColor: "#EEF2FF",
-					},
-					pillAnimatedStyle,
-				]}
-			/>
-			<Ionicons name={focused ? focusedName : name} size={22} color={focused ? "#4F46E5" : "#64748B"} />
-		</View>
-	);
-};
-
-const ExpressiveTabBar = ({ state, descriptors, emitter, navigateToTab }: MaterialTopTabBarProps) => {
+const ExpressiveTabBar = ({ state, descriptors, emitter, navigateToTab, position, layout }: MaterialTopTabBarProps) => {
 	const insets = useSafeAreaInsets();
 	const { hapticsEnabled } = useSettings();
 	const bottomPadding = insets.bottom > 0 ? insets.bottom : 8;
+	const [barWidth, setBarWidth] = useState(layout.width);
+
+	const visibleRoutes = state.routes
+		.map((route, routeIndex) => ({ route, routeIndex }))
+		.filter(({ route }) => {
+			const descriptor = descriptors[route.key];
+			return Boolean(TAB_CONFIG[route.name]) && !descriptor?.options.hidden;
+		});
+
+	const tabWidth = visibleRoutes.length > 0 && barWidth > 0 ? barWidth / visibleRoutes.length : 0;
+
+	const pillTranslateX =
+		visibleRoutes.length > 1 && tabWidth > 0
+			? position.interpolate({
+					inputRange: visibleRoutes.map(({ routeIndex }) => routeIndex),
+					outputRange: visibleRoutes.map((_, visibleIndex) => visibleIndex * tabWidth),
+					extrapolate: "clamp",
+				})
+			: 0;
 
 	return (
 		<View
+			onLayout={(event) => {
+				const width = event.nativeEvent.layout.width;
+				if (width > 0 && width !== barWidth) {
+					setBarWidth(width);
+				}
+			}}
 			style={{
 				flexDirection: "row",
+				position: "relative",
 				backgroundColor: "#FFFFFF",
 				borderTopColor: "#E2E8F0",
 				borderTopWidth: 1,
 				height: 66 + bottomPadding,
-				paddingTop: 6,
+				paddingTop: ICON_ROW_TOP,
 				paddingBottom: bottomPadding,
 			}}
 		>
-			{state.routes.map((route, index) => {
+			{tabWidth > 0 && (
+				<Animated.View
+					pointerEvents="none"
+					style={{
+						position: "absolute",
+						top: ICON_ROW_TOP,
+						left: (tabWidth - PILL_WIDTH) / 2,
+						width: PILL_WIDTH,
+						height: PILL_HEIGHT,
+						borderRadius: 16,
+						backgroundColor: "#EEF2FF",
+						transform: [{ translateX: pillTranslateX }],
+					}}
+				/>
+			)}
+
+			{visibleRoutes.map(({ route, routeIndex }) => {
 				const descriptor = descriptors[route.key];
 				const config = TAB_CONFIG[route.name];
-				if (!config || descriptor?.options.hidden) return null;
-
-				const focused = state.index === index;
+				const focused = state.index === routeIndex;
 				const label = typeof descriptor?.options.title === "string" ? descriptor.options.title : config.label;
+
+				const activeOpacity =
+					visibleRoutes.length > 1
+						? position.interpolate({
+								inputRange: [routeIndex - 1, routeIndex, routeIndex + 1],
+								outputRange: [0, 1, 0],
+								extrapolate: "clamp",
+							})
+						: focused
+							? 1
+							: 0;
+
+				const inactiveOpacity =
+					visibleRoutes.length > 1
+						? position.interpolate({
+								inputRange: [routeIndex - 1, routeIndex, routeIndex + 1],
+								outputRange: [1, 0, 1],
+								extrapolate: "clamp",
+							})
+						: focused
+							? 0
+							: 1;
 
 				const handlePress = () => {
 					const event = emitter.emit({
@@ -120,11 +132,25 @@ const ExpressiveTabBar = ({ state, descriptors, emitter, navigateToTab }: Materi
 						style={{
 							flex: 1,
 							alignItems: "center",
-							justifyContent: "center",
+							justifyContent: "flex-start",
 							backgroundColor: "transparent",
 						}}
 					>
-						<AnimatedTabIcon name={config.name} focusedName={config.focusedName} focused={focused} />
+						<View
+							style={{
+								width: PILL_WIDTH,
+								height: PILL_HEIGHT,
+								alignItems: "center",
+								justifyContent: "center",
+							}}
+						>
+							<Animated.View style={{ position: "absolute", opacity: inactiveOpacity }}>
+								<Ionicons name={config.name} size={22} color="#64748B" />
+							</Animated.View>
+							<Animated.View style={{ position: "absolute", opacity: activeOpacity }}>
+								<Ionicons name={config.focusedName} size={22} color="#4F46E5" />
+							</Animated.View>
+						</View>
 						<Text
 							style={{
 								fontFamily: "InterSemiBold",
