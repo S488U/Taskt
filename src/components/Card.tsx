@@ -119,7 +119,6 @@ const Card: React.FC<CardProps> = ({ item, checked: propsChecked, onDelete, onTo
 	const title = item.title?.trim() || "";
 	const desc = item.description?.trim();
 	const pattern = item.kind ? (item.kind === "one_time" ? "one-time" : "recurring") : "one-time";
-	const newTitle = title.length > 30 ? title.substring(0, 30) + "..." : title;
 
 	const strikeThroughText = checked ? "line-through text-text/20" : "";
 	const strikeSubText = checked ? "line-through text-secondary/20" : "text-secondary";
@@ -146,24 +145,34 @@ const Card: React.FC<CardProps> = ({ item, checked: propsChecked, onDelete, onTo
 			<View
 				onLayout={onLayout}
 				style={checked ? undefined : cardShadow}
-				className={`${strikeBg} border-border h-max w-full flex-row gap-2 rounded-2xl p-3`}
+				className={`${strikeBg} border-border w-full flex-row items-center gap-3 rounded-2xl px-4 py-[18px]`}
 			>
 				<CheckBox value={checked} onChange={handleToggle} />
-				<Pressable onPress={() => onPress?.(item)} className={`${strikeBg} flex-1`}>
-					<View className="flex flex-row items-center">
+				<Pressable
+					onPress={() => onPress?.(item)}
+					className={`${strikeBg} flex-1 flex-row items-center gap-3.5`}
+				>
+					<View className="flex-1 justify-center">
 						<AppText
-							className={`${strikeThroughText} font-interMedium text-text flex-1 text-lg capitalize`}
+							numberOfLines={2}
+							ellipsizeMode="tail"
+							className={`${strikeThroughText} font-interMedium text-text text-base leading-5 capitalize`}
 						>
-							{newTitle}
+							{title}
 						</AppText>
-						<PatternPill pattern={pattern} checked={checked} />
+
+						{desc && (
+							<AppText
+								numberOfLines={2}
+								ellipsizeMode="tail"
+								className={`${strikeSubText} text-secondary mt-0.5 text-sm leading-[19px]`}
+							>
+								{desc}
+							</AppText>
+						)}
 					</View>
 
-					{desc && (
-						<AppText className={`${strikeSubText} text-secondary h-fit`}>
-							{desc.length > 95 ? desc.substring(0, 95) + "..." : desc}
-						</AppText>
-					)}
+					<PatternPill pattern={pattern} checked={checked} />
 				</Pressable>
 			</View>
 		</Swipeable>

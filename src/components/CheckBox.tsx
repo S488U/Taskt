@@ -22,16 +22,14 @@ const CheckBox = ({ value, onChange }: checkBoxProps) => {
 	};
 
 	return (
-		<Pressable onPress={toggleButton} className="items-center justify-center">
-			<View className="h-14 w-10 items-center justify-center">
-				<View className="border-primary h-7 w-7 items-center justify-center rounded-full border-2">
-					<Animated.View
-						style={{
-							transform: [{ scale: scaleAnim }],
-						}}
-						className="bg-primary h-4 w-4 rounded-full"
-					/>
-				</View>
+		<Pressable onPress={toggleButton} hitSlop={10} className="items-center justify-center">
+			<View className="border-primary h-7 w-7 items-center justify-center rounded-full border-2">
+				<Animated.View
+					style={{
+						transform: [{ scale: scaleAnim }],
+					}}
+					className="bg-primary h-4 w-4 rounded-full"
+				/>
 			</View>
 		</Pressable>
 	);
