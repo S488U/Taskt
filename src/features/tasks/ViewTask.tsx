@@ -1,14 +1,14 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import { View, ScrollView, Pressable, Modal } from "react-native";
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons, Ionicons } from "@expo/vector-icons";
 import { Temporal } from "@js-temporal/polyfill";
 
 // components
 import AppText from "../../components/AppText";
 import PatternPill from "../../components/PatternPill";
-import StatusPill from "../../components/StatusPill";
-import CheckBox from "../../components/CheckBox";
+import ExpressiveItem from "../../components/ExpressiveItem";
 
 // db & utils
 import { taskService } from "../../db/taskService";
@@ -17,11 +17,27 @@ import { useTaskDraft } from "../../context/TaskDraftContext";
 import { useSettings } from "../../context/SettingsContext";
 import { triggerHaptic } from "../../utils/haptics";
 import { parseDate, parseTime } from "../../utils/dateTime";
-import { isTaskCompletedForDate } from "../../utils/scheduleUtils";
+import { DAY_LABELS, isTaskCompletedForDate } from "../../utils/scheduleUtils";
 import { cancelTaskReminders, scheduleTaskReminder } from "../../utils/notificationService";
+
+const BACKDROP_COLOR = "#EEF1F6";
+
+const formatTimestamp = (iso?: string | null, timezone?: string | null): string | null => {
+	if (!iso) return null;
+	try {
+		const tz = timezone || Temporal.Now.timeZoneId();
+		const zdt = Temporal.Instant.from(iso).toZonedDateTimeISO(tz);
+		const datePart = parseDate(zdt.toPlainDate().toString());
+		const timePart = parseTime(`${String(zdt.hour).padStart(2, "0")}:${String(zdt.minute).padStart(2, "0")}`);
+		return `${datePart} at ${timePart}`;
+	} catch {
+		return null;
+	}
+};
 
 const ViewTask = () => {
 	const { id } = useLocalSearchParams<{ id: string }>();
+	const insets = useSafeAreaInsets();
 	const { hapticsEnabled } = useSettings();
 	const { loadDraft } = useTaskDraft();
 
@@ -63,6 +79,40 @@ const ViewTask = () => {
 	};
 
 	const isDone = task ? isTaskCompletedForDate(task) : false;
+
+	const isOverdue = useMemo(() => {
+		if (!task || isDone) return false;
+		try {
+			const now = Temporal.Now.plainDateTimeISO();
+			const today = now.toPlainDate();
+			const nowTime = now.toPlainTime();
+
+			if (task.kind === "one_time") {
+				if (!task.dueDate) return false;
+				const dueDate = Temporal.PlainDate.from(task.dueDate);
+				const dateCmp = Temporal.PlainDate.compare(dueDate, today);
+				if (dateCmp < 0) return true;
+				if (dateCmp === 0 && task.dueTime) {
+					return Temporal.PlainTime.compare(Temporal.PlainTime.from(task.dueTime), nowTime) < 0;
+				}
+				return false;
+			}
+
+			const todayWeekday = DAY_LABELS[today.dayOfWeek % 7];
+			if (
+				task.kind === "recurring" &&
+				Array.isArray(task.recurringDays) &&
+				task.recurringDays.includes(todayWeekday) &&
+				task.dueTime
+			) {
+				return Temporal.PlainTime.compare(Temporal.PlainTime.from(task.dueTime), nowTime) < 0;
+			}
+
+			return false;
+		} catch {
+			return false;
+		}
+	}, [task, isDone]);
 
 	const handleToggleStatus = async () => {
 		if (!task) return;
@@ -125,141 +175,291 @@ const ViewTask = () => {
 		}
 	};
 
+	const bottomInset = insets.bottom + 16;
+
 	if (loading) {
 		return (
-			<View className="bg-background flex-1 items-center justify-center">
-				<AppText className="text-secondary font-inter">Loading task...</AppText>
+			<View style={{ backgroundColor: BACKDROP_COLOR }} className="flex-1 items-center justify-center">
+				<AppText className="text-secondary font-interMedium text-sm">Loading task...</AppText>
 			</View>
 		);
 	}
 
 	if (!task) {
 		return (
-			<View className="bg-background flex-1 items-center justify-center p-4">
-				<AppText className="text-secondary font-inter mb-4 text-base">Task not found</AppText>
-				<Pressable onPress={() => router.back()} className="bg-surface rounded-xl border border-border px-4 py-2">
-					<AppText className="text-text font-interMedium">Go Back</AppText>
-				</Pressable>
+			<View style={{ backgroundColor: BACKDROP_COLOR }} className="flex-1 items-center justify-center p-6">
+				<View className="bg-surface w-full max-w-xs items-center rounded-3xl p-6">
+					<View className="mb-3 h-12 w-12 items-center justify-center rounded-full bg-indigo-50">
+						<Ionicons name="alert-circle-outline" size={24} color="#4F46E5" />
+					</View>
+					<AppText className="font-interBold text-text text-lg">Task not found</AppText>
+					<AppText className="text-secondary font-inter mt-1 text-center text-sm">
+						This task may have been deleted.
+					</AppText>
+					<Pressable
+						onPress={() => router.back()}
+						className="bg-primary mt-5 rounded-full px-6 py-2.5 active:opacity-80"
+					>
+						<AppText className="font-interSBold text-sm text-white">Go Back</AppText>
+					</Pressable>
+				</View>
 			</View>
 		);
 	}
 
 	const patternLabel = task.kind === "one_time" ? "one-time" : "recurring";
+	const hasDescription = Boolean(task.description && task.description.trim() !== "");
 
-	// Format schedule details
-	let scheduleText = "";
-	if (task.kind === "one_time") {
-		const formattedDate = task.dueDate ? parseDate(task.dueDate) : "No date";
-		const formattedTime = task.dueTime ? parseTime(task.dueTime) : null;
-		scheduleText = formattedTime ? `${formattedDate} • ${formattedTime}` : formattedDate;
-	} else {
-		let daysLabel = "No days set";
-		if (Array.isArray(task.recurringDays) && task.recurringDays.length > 0) {
-			if (task.recurringDays.length === 7) {
-				daysLabel = "Every day";
-			} else {
-				daysLabel = `Every ${task.recurringDays.join(", ")}`;
-			}
+	const schedulePrimary = (() => {
+		if (task.kind === "one_time") {
+			return task.dueDate ? parseDate(task.dueDate) : "No date set";
 		}
-		const formattedTime = task.dueTime ? parseTime(task.dueTime) : null;
-		scheduleText = formattedTime ? `${daysLabel} • ${formattedTime}` : daysLabel;
-	}
+		if (Array.isArray(task.recurringDays) && task.recurringDays.length > 0) {
+			return task.recurringDays.length === 7 ? "Every day" : task.recurringDays.join(", ");
+		}
+		return "No days set";
+	})();
+
+	const scheduleSecondary = task.kind === "one_time" ? "Due date" : "Repeats weekly";
+	const formattedTime = task.dueTime ? parseTime(task.dueTime) : null;
+	const reminderActive = Boolean(task.notificationId && !isDone);
+	const completedLabel = isDone ? formatTimestamp(task.completedAt, task.timezone) : null;
+	const createdLabel = formatTimestamp(task.createdAt, task.timezone);
+
+	const statusBadge = isDone
+		? { label: "Completed", bg: "#DCFCE7", text: "#15803D" }
+		: isOverdue
+			? { label: "Overdue", bg: "#FEE2E2", text: "#B91C1C" }
+			: { label: "Pending", bg: "#E2E8F0", text: "#475569" };
 
 	return (
-		<View className="bg-background flex-1">
-			<View className="border-border bg-surface m-2 flex-1 rounded-2xl border px-4 py-3 pb-4">
-				{/* Header: [Back Arrow | Title | Edit Button] */}
-				<View className="mt-2 flex-row items-center justify-between pb-3 border-b border-border">
-					<View className="flex-row items-center gap-2">
-						<Pressable onPress={handleBack} className="rounded-3xl p-1.5 pl-0">
-							<MaterialIcons name="arrow-back-ios-new" size={24} color="#0F172A" />
-						</Pressable>
-						<AppText className="font-interSBold text-text text-2xl">Task Details</AppText>
-					</View>
+		<View style={{ backgroundColor: BACKDROP_COLOR }} className="flex-1">
+			{/* Top Toolbar: Floating circular M3 Expressive buttons */}
+			<View className="flex-row items-center justify-between px-4 pt-3 pb-2">
+				<Pressable
+					onPress={handleBack}
+					accessibilityLabel="Go back"
+					className="bg-surface h-11 w-11 items-center justify-center rounded-full active:bg-indigo-50"
+				>
+					<MaterialIcons name="arrow-back" size={22} color="#0F172A" />
+				</Pressable>
 
+				<View className="flex-row items-center gap-2">
 					<Pressable
 						onPress={handleEdit}
-						className="active:bg-indigo-50 flex-row items-center gap-1 rounded-full px-3 py-1.5"
+						accessibilityLabel="Edit task"
+						className="bg-surface h-11 w-11 items-center justify-center rounded-full active:bg-indigo-50"
 					>
-						<MaterialIcons name="edit" size={18} color="#4F46E5" />
-						<AppText className="font-interSBold text-primary text-base">Edit</AppText>
+						<MaterialIcons name="edit" size={20} color="#4F46E5" />
+					</Pressable>
+
+					<Pressable
+						onPress={handleDeletePress}
+						accessibilityLabel="Delete task"
+						className="bg-surface h-11 w-11 items-center justify-center rounded-full active:bg-red-50"
+					>
+						<MaterialIcons name="delete-outline" size={22} color="#EF4444" />
 					</Pressable>
 				</View>
+			</View>
 
-				{/* Scrollable Content */}
-				<ScrollView
-					className="flex-1 mt-4"
-					showsVerticalScrollIndicator={false}
-					contentContainerStyle={{ gap: 16, paddingBottom: 24 }}
-				>
-					{/* Badges: Pattern & Status */}
+			{/* Scrollable Expressive Body */}
+			<ScrollView
+				className="flex-1"
+				showsVerticalScrollIndicator={false}
+				contentContainerStyle={{
+					paddingHorizontal: 16,
+					paddingTop: 12,
+					paddingBottom: bottomInset + 88,
+					gap: 20,
+				}}
+			>
+				{/* Hero: Badges + Title */}
+				<View className="gap-3 px-1">
 					<View className="flex-row items-center gap-2">
 						<PatternPill pattern={patternLabel} checked={isDone} />
-						<StatusPill status={isDone ? "done" : ""} />
+						<View style={{ backgroundColor: statusBadge.bg }} className="rounded-full px-2.5 py-1">
+							<AppText
+								style={{ color: statusBadge.text }}
+								className="font-interSBold text-[10px] leading-3 tracking-wide uppercase"
+							>
+								{statusBadge.label}
+							</AppText>
+						</View>
 					</View>
 
-					{/* Title */}
-					<AppText className="font-interBold text-text text-2xl capitalize">
+					<AppText
+						className={`font-interBold text-[28px] leading-[34px] capitalize ${
+							isDone ? "text-text/45 line-through" : "text-text"
+						}`}
+					>
 						{task.title}
 					</AppText>
+				</View>
 
-					{/* Schedule Info Box */}
-					<View className="bg-background border border-border rounded-xl p-3.5 flex-row items-center gap-3">
-						<Ionicons
-							name={task.kind === "one_time" ? "calendar-outline" : "repeat-outline"}
-							size={20}
-							color="#64748B"
-						/>
-						<View className="flex-1">
-							<AppText className="text-secondary font-inter text-xs uppercase tracking-wider">
-								{task.kind === "one_time" ? "Scheduled For" : "Repeat Schedule"}
-							</AppText>
-							<AppText className="text-text font-interMedium text-sm mt-0.5">
-								{scheduleText}
-							</AppText>
-						</View>
-					</View>
+				{/* 1. SCHEDULE */}
+				<View className="gap-2">
+					<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
+						Schedule
+					</AppText>
+					<View>
+						<ExpressiveItem
+							isFirst
+							isLast={!formattedTime}
+							className="bg-surface flex-row items-center gap-3.5 px-5 py-4"
+						>
+							<View className="h-10 w-10 items-center justify-center rounded-full bg-indigo-50">
+								<Ionicons
+									name={task.kind === "one_time" ? "calendar-outline" : "repeat-outline"}
+									size={20}
+									color="#4F46E5"
+								/>
+							</View>
+							<View className="flex-1">
+								<AppText className="font-interMedium text-text text-base">{schedulePrimary}</AppText>
+								<AppText className="text-secondary font-inter mt-0.5 text-xs">
+									{scheduleSecondary}
+								</AppText>
+							</View>
+						</ExpressiveItem>
 
-					{/* Description */}
-					<View className="gap-1.5">
-						<AppText className="text-secondary font-interSBold text-xs uppercase tracking-wider">
-							Description
-						</AppText>
-						{task.description && task.description.trim() !== "" ? (
-							<AppText className="text-text font-inter text-base leading-6">
-								{task.description}
-							</AppText>
-						) : (
-							<AppText className="text-secondary/60 font-inter italic text-sm">
-								No description provided.
-							</AppText>
+						{formattedTime && (
+							<ExpressiveItem
+								isFirst={false}
+								isLast
+								className="bg-surface flex-row items-center gap-3.5 px-5 py-4"
+							>
+								<View
+									style={{ backgroundColor: isOverdue ? "#FEE2E2" : "#EEF2FF" }}
+									className="h-10 w-10 items-center justify-center rounded-full"
+								>
+									<Ionicons
+										name={reminderActive ? "notifications-outline" : "time-outline"}
+										size={20}
+										color={isOverdue ? "#DC2626" : "#4F46E5"}
+									/>
+								</View>
+								<View className="flex-1">
+									<AppText
+										style={isOverdue ? { color: "#B91C1C" } : undefined}
+										className="font-interMedium text-text text-base"
+									>
+										{formattedTime}
+									</AppText>
+									<AppText className="text-secondary font-inter mt-0.5 text-xs">
+										{isDone
+											? "Completed for this schedule"
+											: isOverdue
+												? "Reminder time has passed"
+												: reminderActive
+													? "Notification reminder active"
+													: "Scheduled time"}
+									</AppText>
+								</View>
+							</ExpressiveItem>
 						)}
 					</View>
+				</View>
 
-					{/* Completion Toggle Card */}
-					<Pressable
-						onPress={handleToggleStatus}
-						className="bg-background border border-border rounded-xl p-4 flex-row items-center justify-between mt-2"
-					>
-						<View className="flex-1 pr-3">
-							<AppText className="font-interMedium text-text text-base">
-								{isDone ? "Task Completed" : "Mark as Completed"}
-							</AppText>
-							<AppText className="text-secondary font-inter text-sm mt-0.5">
-								{isDone ? "Tap to mark as pending" : "Tap to complete this task"}
-							</AppText>
+				{/* 2. NOTES */}
+				<View className="gap-2">
+					<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
+						Notes
+					</AppText>
+					<ExpressiveItem isFirst isLast>
+						{hasDescription ? (
+							<View className="px-5 py-4">
+								<AppText className="text-text font-inter text-base leading-6">
+									{task.description?.trim()}
+								</AppText>
+							</View>
+						) : (
+							<Pressable
+								onPress={handleEdit}
+								className="flex-row items-center justify-between px-5 py-4 active:bg-indigo-50"
+							>
+								<View className="flex-row items-center gap-3">
+									<View className="h-9 w-9 items-center justify-center rounded-full bg-slate-100">
+										<Ionicons name="add" size={20} color="#64748B" />
+									</View>
+									<AppText className="text-secondary font-interMedium text-sm">
+										Add a note or description
+									</AppText>
+								</View>
+								<MaterialIcons name="chevron-right" size={22} color="#94A3B8" />
+							</Pressable>
+						)}
+					</ExpressiveItem>
+				</View>
+
+				{/* 3. DETAILS */}
+				{(completedLabel || createdLabel || task.timezone) && (
+					<View className="gap-2">
+						<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
+							Details
+						</AppText>
+						<View>
+							{completedLabel && (
+								<ExpressiveItem
+									isFirst
+									isLast={!createdLabel && !task.timezone}
+									className="bg-surface flex-row items-center justify-between px-5 py-3.5"
+								>
+									<AppText className="text-secondary font-inter text-sm">Completed</AppText>
+									<AppText className="text-text font-interMedium text-sm">{completedLabel}</AppText>
+								</ExpressiveItem>
+							)}
+
+							{createdLabel && (
+								<ExpressiveItem
+									isFirst={!completedLabel}
+									isLast={!task.timezone}
+									className="bg-surface flex-row items-center justify-between px-5 py-3.5"
+								>
+									<AppText className="text-secondary font-inter text-sm">Created</AppText>
+									<AppText className="text-text font-interMedium text-sm">{createdLabel}</AppText>
+								</ExpressiveItem>
+							)}
+
+							{task.timezone && (
+								<ExpressiveItem
+									isFirst={!completedLabel && !createdLabel}
+									isLast
+									className="bg-surface flex-row items-center justify-between px-5 py-3.5"
+								>
+									<AppText className="text-secondary font-inter text-sm">Timezone</AppText>
+									<AppText className="text-text font-interMedium text-sm">{task.timezone}</AppText>
+								</ExpressiveItem>
+							)}
 						</View>
-						<CheckBox value={isDone} onChange={handleToggleStatus} />
-					</Pressable>
-				</ScrollView>
+					</View>
+				)}
+			</ScrollView>
 
-				{/* Bottom Delete Button */}
+			{/* Bottom Primary Action Pill (safe-area aware!) */}
+			<View
+				style={{
+					paddingBottom: bottomInset,
+					paddingTop: 12,
+					paddingHorizontal: 16,
+					backgroundColor: BACKDROP_COLOR,
+				}}
+			>
 				<Pressable
-					onPress={handleDeletePress}
-					className="border border-red-500/30 active:bg-red-50 flex-row items-center justify-center gap-2 rounded-xl py-3 mt-2"
+					onPress={handleToggleStatus}
+					style={{
+						backgroundColor: isDone ? "#FFFFFF" : "#4F46E5",
+					}}
+					className="flex-row items-center justify-center gap-2 rounded-full py-4 active:opacity-85"
 				>
-					<MaterialIcons name="delete-outline" size={20} color="#EF4444" />
-					<AppText className="font-interMedium text-danger text-base">Delete Task</AppText>
+					<Ionicons
+						name={isDone ? "arrow-undo-outline" : "checkmark-circle"}
+						size={22}
+						color={isDone ? "#0F172A" : "#FFFFFF"}
+					/>
+					<AppText style={{ color: isDone ? "#0F172A" : "#FFFFFF" }} className="font-interSBold text-base">
+						{isDone ? "Mark as Pending" : "Mark as Complete"}
+					</AppText>
 				</Pressable>
 			</View>
 
@@ -271,8 +471,8 @@ const ViewTask = () => {
 				onRequestClose={() => setShowDeleteModal(false)}
 			>
 				<View className="flex-1 items-center justify-center bg-black/50 p-6">
-					<View className="border-border bg-surface w-full max-w-sm rounded-3xl border p-6 shadow-xl">
-						<View className="mb-4 h-12 w-12 items-center justify-center rounded-full bg-red-100">
+					<View className="bg-surface w-full max-w-sm rounded-3xl p-6">
+						<View className="mb-4 h-12 w-12 items-center justify-center rounded-full bg-red-50">
 							<Ionicons name="trash-outline" size={24} color="#EF4444" />
 						</View>
 
@@ -282,17 +482,17 @@ const ViewTask = () => {
 							cannot be undone.
 						</AppText>
 
-						<View className="mt-6 flex-row justify-end gap-3">
+						<View className="mt-6 flex-row justify-end gap-2">
 							<Pressable
 								onPress={() => setShowDeleteModal(false)}
-								className="rounded-xl px-4 py-2.5 active:bg-slate-100"
+								className="rounded-full px-5 py-2.5 active:bg-slate-100"
 							>
 								<AppText className="font-interMedium text-secondary text-sm">Cancel</AppText>
 							</Pressable>
 							<Pressable
 								onPress={confirmDelete}
 								disabled={isDeleting}
-								className="rounded-xl bg-red-500 px-5 py-2.5 active:bg-red-600"
+								className="rounded-full bg-red-500 px-5 py-2.5 active:bg-red-600"
 							>
 								<AppText className="font-interBold text-sm text-white">
 									{isDeleting ? "Deleting..." : "Delete"}
