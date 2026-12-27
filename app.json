@@ -48,7 +48,11 @@
 				"foregroundImage": "./assets/adaptive-icon.png",
 				"backgroundColor": "#ffffff"
 			},
-			"package": "com.s488u.taskt"
+			"package": "com.s488u.taskt",
+			"permissions": [
+				"android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+				"android.permission.SCHEDULE_EXACT_ALARM"
+			]
 		},
 		"extra": {
 			"router": {},
