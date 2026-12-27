@@ -276,8 +276,8 @@ const CalendarScreen = () => {
 			{/* Top Bar: Title + Today Pill */}
 			<View className="flex-row items-center justify-between pb-3">
 				<AppText className="font-interBold text-text text-3xl">Calendar</AppText>
-				<Pressable onPress={goToToday} className="border-border bg-surface rounded-full border px-4 py-1.5">
-					<AppText className="font-interMedium text-text text-xs">Today</AppText>
+				<Pressable onPress={goToToday} className="bg-surface rounded-full px-4 py-1.5 active:bg-indigo-50">
+					<AppText className="font-interSBold text-primary text-xs">Today</AppText>
 				</Pressable>
 			</View>
 
@@ -288,14 +288,12 @@ const CalendarScreen = () => {
 						triggerHaptic(hapticsEnabled, "selection");
 						setActiveFilter("all");
 					}}
-					className={`rounded-full px-4 py-2 ${
-						activeFilter === "all" ? "bg-primary" : "border-border bg-surface border"
-					}`}
+					style={{ backgroundColor: activeFilter === "all" ? "#4F46E5" : "#FFFFFF" }}
+					className="rounded-full px-4 py-2 active:opacity-85"
 				>
 					<AppText
-						className={`font-interMedium text-xs ${
-							activeFilter === "all" ? "text-white" : "text-secondary"
-						}`}
+						style={{ color: activeFilter === "all" ? "#FFFFFF" : "#475569" }}
+						className="font-interSBold text-xs"
 					>
 						All Tasks
 					</AppText>
@@ -306,14 +304,12 @@ const CalendarScreen = () => {
 						triggerHaptic(hapticsEnabled, "selection");
 						setActiveFilter("recurring");
 					}}
-					className={`rounded-full px-4 py-2 ${
-						activeFilter === "recurring" ? "bg-primary" : "border-border bg-surface border"
-					}`}
+					style={{ backgroundColor: activeFilter === "recurring" ? "#4F46E5" : "#FFFFFF" }}
+					className="rounded-full px-4 py-2 active:opacity-85"
 				>
 					<AppText
-						className={`font-interMedium text-xs ${
-							activeFilter === "recurring" ? "text-white" : "text-secondary"
-						}`}
+						style={{ color: activeFilter === "recurring" ? "#FFFFFF" : "#475569" }}
+						className="font-interSBold text-xs"
 					>
 						Repeating
 					</AppText>
@@ -324,14 +320,12 @@ const CalendarScreen = () => {
 						triggerHaptic(hapticsEnabled, "selection");
 						setActiveFilter("one_time");
 					}}
-					className={`rounded-full px-4 py-2 ${
-						activeFilter === "one_time" ? "bg-primary" : "border-border bg-surface border"
-					}`}
+					style={{ backgroundColor: activeFilter === "one_time" ? "#4F46E5" : "#FFFFFF" }}
+					className="rounded-full px-4 py-2 active:opacity-85"
 				>
 					<AppText
-						className={`font-interMedium text-xs ${
-							activeFilter === "one_time" ? "text-white" : "text-secondary"
-						}`}
+						style={{ color: activeFilter === "one_time" ? "#FFFFFF" : "#475569" }}
+						className="font-interSBold text-xs"
 					>
 						One-time
 					</AppText>
@@ -339,16 +333,24 @@ const CalendarScreen = () => {
 			</View>
 
 			{/* Calendar Card */}
-			<View className="border-border bg-surface mb-4 rounded-2xl border p-4">
+			<View style={{ borderRadius: 24, marginBottom: 16 }} className="bg-surface px-5 py-4">
 				{/* Month header & navigation */}
 				<View className="flex-row items-center justify-between px-1 pb-2">
-					<AppText className="font-interBold text-text text-base">{formatMonthYear(displayedMonth)}</AppText>
-					<View className="flex-row gap-1">
-						<Pressable onPress={goToPreviousMonth} className="p-1.5">
-							<Ionicons name="chevron-back" size={18} color="#64748B" />
+					<AppText className="font-interBold text-text text-lg">{formatMonthYear(displayedMonth)}</AppText>
+					<View className="flex-row gap-2">
+						<Pressable
+							onPress={goToPreviousMonth}
+							accessibilityLabel="Previous month"
+							className="h-9 w-9 items-center justify-center rounded-full bg-slate-100 active:bg-indigo-50"
+						>
+							<Ionicons name="chevron-back" size={18} color="#0F172A" />
 						</Pressable>
-						<Pressable onPress={goToNextMonth} className="p-1.5">
-							<Ionicons name="chevron-forward" size={18} color="#64748B" />
+						<Pressable
+							onPress={goToNextMonth}
+							accessibilityLabel="Next month"
+							className="h-9 w-9 items-center justify-center rounded-full bg-slate-100 active:bg-indigo-50"
+						>
+							<Ionicons name="chevron-forward" size={18} color="#0F172A" />
 						</Pressable>
 					</View>
 				</View>

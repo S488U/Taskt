@@ -69,7 +69,7 @@ const RootLayout = () => {
 		<GestureHandlerRootView style={{ flex: 1 }}>
 			<SettingsProvider>
 				<TaskDraftProvider>
-					<SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: "#F8FAFC" }}>
+					<SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: "#EEF1F6" }}>
 						<StatusBar style="dark" />
 						<Stack screenOptions={{ headerShown: false }} />
 					</SafeAreaView>
