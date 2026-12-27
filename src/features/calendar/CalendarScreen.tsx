@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { View, Pressable, FlatList } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -42,19 +42,35 @@ const CalendarScreen = () => {
 	const [activeFilter, setActiveFilter] = useState<FilterType>("all");
 	const { hapticsEnabled, hideRecurringCalendarDots } = useSettings();
 
-	const loadTasks = async () => {
+	const loadTasks = useCallback(async () => {
 		try {
 			const tasks = await taskService.getAllTask();
 			setAllTasks(tasks || []);
 		} catch (error) {
 			console.error("Error loading tasks for calendar:", error);
 		}
-	};
+	}, []);
+
+	// Preload on mount so swiping to Calendar before focus never flashes 0 tasks
+	useEffect(() => {
+		let cancelled = false;
+		taskService
+			.getAllTask()
+			.then((tasks) => {
+				if (!cancelled) setAllTasks(tasks || []);
+			})
+			.catch((error) => {
+				console.error("Error loading tasks for calendar:", error);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
 
 	useFocusEffect(
 		useCallback(() => {
 			loadTasks();
-		}, [])
+		}, [loadTasks])
 	);
 
 	// Navigation
