@@ -275,14 +275,16 @@ const SettingsPage = () => {
 								<View className="flex-1 pr-3">
 									<AppText className="font-interMedium text-text text-base">Exact Alarms</AppText>
 									<AppText className="text-secondary font-inter text-xs">
-										{exactAlarmsEnabled
-											? "Reminders fire at the exact scheduled minute"
-											: "Alarms may be delayed by Android to save battery"}
+										{bgRemindersEnabled && exactAlarmsEnabled
+											? "Automatically allowed while Background Reminders is on"
+											: exactAlarmsEnabled
+												? "Reminders fire at the exact scheduled minute"
+												: "Alarms may be delayed by Android to save battery"}
 									</AppText>
 								</View>
 								<ToggleSwitch
 									value={exactAlarmsEnabled}
-									disabled={isUpdatingReminderSettings}
+									disabled={isUpdatingReminderSettings || (bgRemindersEnabled && exactAlarmsEnabled)}
 									onValueChange={handleToggleExactAlarms}
 								/>
 							</View>
