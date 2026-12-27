@@ -287,8 +287,8 @@ const SavedTasks = () => {
 				</View>
 			)}
 
-			<View className="mb-3 flex-row items-center justify-between px-1">
-				<AppText className="font-interBold text-text text-xl capitalize">
+			<View className="mb-3 flex-row items-center justify-between gap-3 px-1">
+				<AppText className="font-interBold text-text flex-1 text-xl capitalize" numberOfLines={1}>
 					{viewAll ? "all tasks" : "daily tasks"}
 				</AppText>
 				<Pressable
@@ -296,9 +296,14 @@ const SavedTasks = () => {
 						triggerHaptic(hapticsEnabled, "selection");
 						setViewAll((prev) => !prev);
 					}}
-					className="bg-surface rounded-full px-3.5 py-1.5 active:bg-indigo-50"
+					className="bg-surface shrink-0 rounded-full px-3.5 py-1.5 active:bg-indigo-50"
+					style={{ flexShrink: 0 }}
 				>
-					<AppText className="font-interSBold text-primary text-xs">
+					<AppText
+						key={viewAll ? "today" : "all"}
+						className="font-interSBold text-primary text-xs"
+						numberOfLines={1}
+					>
 						{viewAll ? "View Today" : "View All"}
 					</AppText>
 				</Pressable>
