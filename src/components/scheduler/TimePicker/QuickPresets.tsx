@@ -1,6 +1,7 @@
 import { Pressable, View } from "react-native";
-import SubTitle from "../../SubTitle";
 import AppText from "../../AppText";
+import { useSettings } from "../../../context/SettingsContext";
+import { triggerHaptic } from "../../../utils/haptics";
 
 type Meridian = "AM" | "PM";
 
@@ -23,17 +24,26 @@ interface QuickPresetsProps {
 }
 
 const QuickPresets = ({ onSelectPreset }: QuickPresetsProps) => {
+	const { hapticsEnabled } = useSettings();
+
 	return (
-		<View className="mb-5">
-			<SubTitle customClass="!px-0 pb-2 text-secondary" title="Quick Presets" />
-			<View className="flex-row items-center justify-between gap-1">
+		<View style={{ marginBottom: 8, gap: 10 }}>
+			<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
+				Quick Presets
+			</AppText>
+			<View className="flex-row items-center justify-between gap-2">
 				{PRESETS.map((preset) => (
 					<Pressable
 						key={preset.label}
-						onPress={() => onSelectPreset(preset.hour, preset.minute, preset.meridian)}
-						className="bg-background flex-1 items-center justify-center rounded-xl border border-gray-200 py-3"
+						onPress={() => {
+							triggerHaptic(hapticsEnabled, "selection");
+							onSelectPreset(preset.hour, preset.minute, preset.meridian);
+						}}
+						className="bg-surface flex-1 items-center justify-center rounded-full py-3 active:bg-indigo-50"
 					>
-						<AppText className="font-interMedium text-sm">{preset.label}</AppText>
+						<AppText numberOfLines={1} className="font-interSBold text-text text-[11px]">
+							{preset.label}
+						</AppText>
 					</Pressable>
 				))}
 			</View>

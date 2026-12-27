@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import AppText from "../../AppText";
 
 interface ErrorLayoutProps {
@@ -6,10 +7,14 @@ interface ErrorLayoutProps {
 	customClass?: string;
 }
 
-const ErrorLayout = ({ error, customClass }: ErrorLayoutProps) => {
+const ErrorLayout = ({ error, customClass = "" }: ErrorLayoutProps) => {
 	return (
-		<View className={`${customClass} bg-danger/10 rounded-lg px-3 py-2 shadow-2xl`}>
-			<AppText className="font-interMedium text-red-500">{error}</AppText>
+		<View
+			style={{ backgroundColor: "#FEE2E2" }}
+			className={`${customClass} flex-row items-center gap-2 rounded-2xl px-4 py-3`}
+		>
+			<Ionicons name="alert-circle-outline" size={18} color="#DC2626" />
+			<AppText className="font-interMedium flex-1 text-sm text-red-700">{error}</AppText>
 		</View>
 	);
 };
