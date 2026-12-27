@@ -11,7 +11,7 @@ const FloatingButton = ({ icon, text = "", onPress }: FloatingButtonProps) => {
 	return (
 		<View className="absolute right-6 bottom-[80px]">
 			<Pressable
-				className="bg-primary shadow-primary/50 flex-row items-center gap-3 rounded-2xl p-5 shadow-lg active:opacity-90"
+				className="bg-primary flex-row items-center gap-3 rounded-2xl p-5 active:opacity-90"
 				onPress={onPress}
 			>
 				{icon && <View>{icon}</View>}

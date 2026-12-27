@@ -51,7 +51,7 @@ const ToggleSwitch = ({ value, onValueChange, disabled = false }: ToggleSwitchPr
 				style={{
 					transform: [{ translateX }],
 				}}
-				className="h-5 w-5 rounded-full bg-white shadow-sm"
+				className="h-5 w-5 rounded-full bg-white"
 			/>
 		</Pressable>
 	);
