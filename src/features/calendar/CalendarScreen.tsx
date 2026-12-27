@@ -15,7 +15,6 @@ import type { TaskEntity, TaskStatus } from "../tasks/task.types";
 import { DAY_LABELS, isTaskCompletedForDate } from "../../utils/scheduleUtils";
 import { cancelTaskReminders, scheduleTaskReminder } from "../../utils/notificationService";
 import { getToday, getCalendarDates, formatSelectedDate } from "../../utils/temporal/datePicker";
-import { useTaskDraft } from "../../context/TaskDraftContext";
 import { useSettings } from "../../context/SettingsContext";
 import { triggerHaptic } from "../../utils/haptics";
 
@@ -41,7 +40,6 @@ const CalendarScreen = () => {
 		Temporal.PlainYearMonth.from({ year: today.year, month: today.month })
 	);
 	const [activeFilter, setActiveFilter] = useState<FilterType>("all");
-	const { loadDraft } = useTaskDraft();
 	const { hapticsEnabled, hideRecurringCalendarDots } = useSettings();
 
 	const loadTasks = async () => {

@@ -16,14 +16,12 @@ import { taskService } from "../../db/taskService";
 import type { TaskEntity, TaskStatus } from "./task.types";
 import { DAY_LABELS, isTaskCompletedForDate } from "../../utils/scheduleUtils";
 import { cancelTaskReminders, scheduleTaskReminder } from "../../utils/notificationService";
-import { useTaskDraft } from "../../context/TaskDraftContext";
 import { useSettings } from "../../context/SettingsContext";
 import { triggerHaptic } from "../../utils/haptics";
 
 const SavedTasks = () => {
 	const [allTasks, setAllTasks] = useState<TaskEntity[]>([]);
 	const [viewAll, setViewAll] = useState(false);
-	const { loadDraft } = useTaskDraft();
 	const { showProgressCard, hapticsEnabled, hideCompletedTasks } = useSettings();
 
 	const loadTasks = async () => {
