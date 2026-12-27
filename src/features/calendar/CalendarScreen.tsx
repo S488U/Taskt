@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from "react";
+import React, { memo, useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { View, Pressable, FlatList } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,7 +19,7 @@ import { useSettings } from "../../context/SettingsContext";
 import { triggerHaptic } from "../../utils/haptics";
 
 const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-const CELL_WIDTH_PERCENT = `${100 / 7}%`;
+const CELL_WIDTH_PERCENT = `${100 / 7}%` as const;
 
 type FilterType = "all" | "recurring" | "one_time";
 
@@ -29,6 +29,76 @@ const formatMonthYear = (displayedMonth: Temporal.PlainYearMonth) => {
 		year: "numeric",
 	});
 };
+
+interface CalendarDayCellProps {
+	dateStr: string;
+	day: number;
+	isCurrentMonth: boolean;
+	isToday: boolean;
+	isSelected: boolean;
+	hasTasks: boolean;
+	onPress: (dateStr: string) => void;
+}
+
+// Memoized day cell so selecting a date only re-renders 2 cells,
+// and toggling, deleting, or filtering tasks skips all 42 cells.
+const CalendarDayCell = memo(
+	({ dateStr, day, isCurrentMonth, isToday, isSelected, hasTasks, onPress }: CalendarDayCellProps) => {
+		const handlePress = useCallback(() => {
+			onPress(dateStr);
+		}, [dateStr, onPress]);
+
+		return (
+			<View style={{ width: CELL_WIDTH_PERCENT }} className="h-10 items-center justify-center">
+				<Pressable onPress={handlePress} className="items-center justify-center">
+					<View
+						style={{
+							width: 34,
+							height: 34,
+							borderRadius: 17,
+							overflow: "hidden",
+							alignItems: "center",
+							justifyContent: "center",
+							backgroundColor: isSelected ? "#4F46E5" : "transparent",
+							borderWidth: isToday && !isSelected ? 2 : 0,
+							borderColor: "#4F46E5",
+						}}
+					>
+						<AppText
+							className={`text-xs ${
+								isSelected
+									? "font-interBold text-white"
+									: isToday
+										? "font-interBold text-text"
+										: !isCurrentMonth
+											? "font-interMedium text-secondary/40"
+											: "font-interMedium text-text"
+							}`}
+						>
+							{day}
+						</AppText>
+
+						{/* Indicator dot inside the circle */}
+						{hasTasks && (
+							<View
+								style={{
+									position: "absolute",
+									bottom: 3,
+									width: 4,
+									height: 4,
+									borderRadius: 2,
+									backgroundColor: isSelected ? "#FFFFFF" : "#4F46E5",
+								}}
+							/>
+						)}
+					</View>
+				</Pressable>
+			</View>
+		);
+	}
+);
+
+CalendarDayCell.displayName = "CalendarDayCell";
 
 const CalendarScreen = () => {
 	const today = useMemo(() => getToday(), []);
@@ -41,6 +111,16 @@ const CalendarScreen = () => {
 	);
 	const [activeFilter, setActiveFilter] = useState<FilterType>("all");
 	const { hapticsEnabled, hideRecurringCalendarDots } = useSettings();
+	const displayedMonthRef = useRef(displayedMonth);
+	const hapticsRef = useRef(hapticsEnabled);
+
+	useEffect(() => {
+		displayedMonthRef.current = displayedMonth;
+	}, [displayedMonth]);
+
+	useEffect(() => {
+		hapticsRef.current = hapticsEnabled;
+	}, [hapticsEnabled]);
 
 	const loadTasks = useCallback(async () => {
 		try {
@@ -90,19 +170,27 @@ const CalendarScreen = () => {
 		setDisplayedMonth(Temporal.PlainYearMonth.from({ year: today.year, month: today.month }));
 	}, [today, hapticsEnabled]);
 
-	const handleDatePress = useCallback(
-		(date: Temporal.PlainDate) => {
-			triggerHaptic(hapticsEnabled, "selection");
-			setSelectedDate(date);
-			if (date.year !== displayedMonth.year || date.month !== displayedMonth.month) {
-				setDisplayedMonth(Temporal.PlainYearMonth.from({ year: date.year, month: date.month }));
-			}
-		},
-		[displayedMonth, hapticsEnabled]
-	);
+	const handleDatePress = useCallback((dateStr: string) => {
+		triggerHaptic(hapticsRef.current, "selection");
+		const date = Temporal.PlainDate.from(dateStr);
+		setSelectedDate(date);
+		const currentMonth = displayedMonthRef.current;
+		if (date.year !== currentMonth.year || date.month !== currentMonth.month) {
+			setDisplayedMonth(Temporal.PlainYearMonth.from({ year: date.year, month: date.month }));
+		}
+	}, []);
 
 	// Calendar Grid Dates
 	const calendarDates = useMemo(() => getCalendarDates(displayedMonth), [displayedMonth]);
+	const calendarCells = useMemo(
+		() =>
+			calendarDates.map((date) => ({
+				dateStr: date.toString(),
+				day: date.day,
+				isCurrentMonth: date.year === displayedMonth.year && date.month === displayedMonth.month,
+			})),
+		[calendarDates, displayedMonth]
+	);
 	const selectedDateStr = useMemo(() => selectedDate.toString(), [selectedDate]);
 
 	// Helper to determine if a task applies to a specific PlainDate
@@ -384,68 +472,18 @@ const CalendarScreen = () => {
 
 				{/* Days Grid */}
 				<View className="flex-row flex-wrap pt-1">
-					{calendarDates.map((date) => {
-						const isCurrentMonth = date.year === displayedMonth.year && date.month === displayedMonth.month;
-						const dateStr = date.toString();
-						const isToday = dateStr === todayStr;
-						const isSelected = dateStr === selectedDateStr;
-						const hasTasks = datesWithTasks.has(dateStr);
-
-						return (
-							<View
-								key={dateStr}
-								style={{ width: CELL_WIDTH_PERCENT }}
-								className="h-10 items-center justify-center"
-							>
-								<Pressable
-									onPress={() => handleDatePress(date)}
-									className="items-center justify-center"
-								>
-									<View
-										style={{
-											width: 34,
-											height: 34,
-											borderRadius: 17,
-											overflow: "hidden",
-											alignItems: "center",
-											justifyContent: "center",
-											backgroundColor: isSelected ? "#4F46E5" : "transparent",
-											borderWidth: isToday && !isSelected ? 2 : 0,
-											borderColor: "#4F46E5",
-										}}
-									>
-										<AppText
-											className={`text-xs ${
-												isSelected
-													? "font-interBold text-white"
-													: isToday
-														? "font-interBold text-text"
-														: !isCurrentMonth
-															? "font-interMedium text-secondary/40"
-															: "font-interMedium text-text"
-											}`}
-										>
-											{date.day}
-										</AppText>
-
-										{/* Indicator dot inside the circle */}
-										{hasTasks && (
-											<View
-												style={{
-													position: "absolute",
-													bottom: 3,
-													width: 4,
-													height: 4,
-													borderRadius: 2,
-													backgroundColor: isSelected ? "#FFFFFF" : "#4F46E5",
-												}}
-											/>
-										)}
-									</View>
-								</Pressable>
-							</View>
-						);
-					})}
+					{calendarCells.map((cell) => (
+						<CalendarDayCell
+							key={cell.dateStr}
+							dateStr={cell.dateStr}
+							day={cell.day}
+							isCurrentMonth={cell.isCurrentMonth}
+							isToday={cell.dateStr === todayStr}
+							isSelected={cell.dateStr === selectedDateStr}
+							hasTasks={datesWithTasks.has(cell.dateStr)}
+							onPress={handleDatePress}
+						/>
+					))}
 				</View>
 			</View>
 
