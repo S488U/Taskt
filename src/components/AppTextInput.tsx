@@ -12,28 +12,38 @@ const AppTextInput = forwardRef<TextInputInstance, AppTextInputProps>(
 			customClass = "",
 			multiline = false,
 			hasError = false,
-			placeholderTextColor = "#64748B",
+			placeholderTextColor = "#94A3B8",
 			placeholder = "",
 			value = "",
 			onChangeText,
+			style,
 			...props
 		},
 		ref
 	) => {
+		const inputStyle = {
+			paddingTop: multiline ? 16 : 0,
+			paddingBottom: multiline ? 16 : 0,
+			...(style && typeof style === "object" && !Array.isArray(style) ? style : {}),
+		};
+
 		return (
 			<TextInput
 				ref={ref}
-				className={`${customClass} ${multiline ? "h-32" : "h-14"} font-inter rounded-3xl border ${hasError ? "border-danger" : "border-border"} text-secondary caret-secondary px-4 pr-4 pl-4 text-lg`}
+				className={`${customClass} ${multiline ? "min-h-[96px]" : "h-14"} font-inter text-text text-base ${
+					hasError ? "text-danger" : ""
+				}`}
+				style={inputStyle}
+				placeholderTextColor={hasError ? "#FCA5A5" : placeholderTextColor}
 				textAlignVertical={multiline ? "top" : "center"}
 				placeholder={placeholder}
 				multiline={multiline}
-				placeholderTextColor={placeholderTextColor}
 				value={value}
 				onChangeText={onChangeText}
-				autoCapitalize="none"
-				autoCorrect={false}
+				autoCapitalize="sentences"
+				autoCorrect={true}
 				autoFocus={!multiline}
-				spellCheck={false}
+				spellCheck={true}
 				{...props}
 			/>
 		);
