@@ -257,8 +257,8 @@ const SettingsPage = () => {
 									</AppText>
 									<AppText className="text-secondary font-inter text-xs">
 										{bgRemindersEnabled
-											? "Unrestricted — alarms stay active in the background"
-											: "Restricted by battery optimization — reminders may be killed"}
+											? "Unrestricted: alarms stay active in the background"
+											: "Restricted by battery optimization, so reminders may be killed"}
 									</AppText>
 								</View>
 								<ToggleSwitch
