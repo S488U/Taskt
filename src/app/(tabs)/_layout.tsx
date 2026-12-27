@@ -1,19 +1,33 @@
 import { useEffect } from "react";
-import { View, Pressable } from "react-native";
-import { Tabs } from "expo-router";
+import { View, Pressable, Text } from "react-native";
+import { TopTabs, type MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { useSettings } from "../../context/SettingsContext";
 import { triggerHaptic } from "../../utils/haptics";
 
-type TabIconProps = {
+type TabIconConfig = {
+	name: keyof typeof Ionicons.glyphMap;
+	focusedName: keyof typeof Ionicons.glyphMap;
+	label: string;
+};
+
+const TAB_CONFIG: Record<string, TabIconConfig> = {
+	index: { name: "home-outline", focusedName: "home", label: "Home" },
+	calendar: { name: "calendar-outline", focusedName: "calendar", label: "Calendar" },
+	settings: { name: "settings-outline", focusedName: "settings", label: "Settings" },
+};
+
+const AnimatedTabIcon = ({
+	name,
+	focusedName,
+	focused,
+}: {
 	name: keyof typeof Ionicons.glyphMap;
 	focusedName: keyof typeof Ionicons.glyphMap;
 	focused: boolean;
-};
-
-const AnimatedTabIcon = ({ name, focusedName, focused }: TabIconProps) => {
+}) => {
 	const scaleX = useSharedValue(focused ? 1 : 0.3);
 	const opacity = useSharedValue(focused ? 1 : 0);
 
@@ -58,74 +72,92 @@ const AnimatedTabIcon = ({ name, focusedName, focused }: TabIconProps) => {
 	);
 };
 
-const TabLayout = () => {
+const ExpressiveTabBar = ({ state, descriptors, emitter, navigateToTab }: MaterialTopTabBarProps) => {
 	const insets = useSafeAreaInsets();
 	const { hapticsEnabled } = useSettings();
+	const bottomPadding = insets.bottom > 0 ? insets.bottom : 8;
 
 	return (
-		<Tabs
-			screenOptions={{
-				headerShown: false,
-				tabBarActiveTintColor: "#0F172A",
-				tabBarInactiveTintColor: "#64748B",
-				tabBarActiveBackgroundColor: "transparent",
-				tabBarInactiveBackgroundColor: "transparent",
-				tabBarButton: ({ android_ripple, ref, onPress, ...props }) => (
-					<Pressable
-						{...props}
-						onPress={(e) => {
-							triggerHaptic(hapticsEnabled, "selection");
-							onPress?.(e);
-						}}
-						style={[props.style, { backgroundColor: "transparent" }]}
-					/>
-				),
-				tabBarStyle: {
-					backgroundColor: "#FFFFFF",
-					borderTopColor: "#E2E8F0",
-					borderTopWidth: 1,
-					height: 66 + (insets.bottom > 0 ? insets.bottom : 8),
-					paddingTop: 6,
-					paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-				},
-				tabBarItemStyle: {
-					backgroundColor: "transparent",
-				},
-				tabBarLabelStyle: {
-					fontFamily: "InterSemiBold",
-					fontSize: 12,
-					marginTop: 2,
-				},
+		<View
+			style={{
+				flexDirection: "row",
+				backgroundColor: "#FFFFFF",
+				borderTopColor: "#E2E8F0",
+				borderTopWidth: 1,
+				height: 66 + bottomPadding,
+				paddingTop: 6,
+				paddingBottom: bottomPadding,
 			}}
 		>
-			<Tabs.Screen
-				name="index"
-				options={{
-					title: "Home",
-					tabBarIcon: ({ focused }) => (
-						<AnimatedTabIcon name="home-outline" focusedName="home" focused={focused} />
-					),
-				}}
-			/>
-			<Tabs.Screen
-				name="calendar"
-				options={{
-					title: "Calendar",
-					tabBarIcon: ({ focused }) => (
-						<AnimatedTabIcon name="calendar-outline" focusedName="calendar" focused={focused} />
-					),
-				}}
-			/>
-			<Tabs.Screen
-				name="settings"
-				options={{
-					title: "Settings",
-					tabBarIcon: ({ focused }) => (
-						<AnimatedTabIcon name="settings-outline" focusedName="settings" focused={focused} />
-					),
-				}}
-			/>
-		</Tabs>
+			{state.routes.map((route, index) => {
+				const descriptor = descriptors[route.key];
+				const config = TAB_CONFIG[route.name];
+				if (!config || descriptor?.options.hidden) return null;
+
+				const focused = state.index === index;
+				const label = typeof descriptor?.options.title === "string" ? descriptor.options.title : config.label;
+
+				const handlePress = () => {
+					const event = emitter.emit({
+						type: "tabPress",
+						target: route.key,
+						canPreventDefault: true,
+					});
+
+					if (!event.defaultPrevented && !focused) {
+						triggerHaptic(hapticsEnabled, "selection");
+						navigateToTab(route.key);
+					}
+				};
+
+				return (
+					<Pressable
+						key={route.key}
+						onPress={handlePress}
+						accessibilityRole="tab"
+						accessibilityState={{ selected: focused }}
+						accessibilityLabel={descriptor?.options.tabBarAccessibilityLabel ?? label}
+						style={{
+							flex: 1,
+							alignItems: "center",
+							justifyContent: "center",
+							backgroundColor: "transparent",
+						}}
+					>
+						<AnimatedTabIcon name={config.name} focusedName={config.focusedName} focused={focused} />
+						<Text
+							style={{
+								fontFamily: "InterSemiBold",
+								fontSize: 12,
+								marginTop: 2,
+								color: focused ? "#0F172A" : "#64748B",
+							}}
+						>
+							{label}
+						</Text>
+					</Pressable>
+				);
+			})}
+		</View>
+	);
+};
+
+const TabLayout = () => {
+	return (
+		<TopTabs
+			tabBarPosition="bottom"
+			tabBar={(props) => <ExpressiveTabBar {...props} />}
+			screenOptions={{
+				swipeEnabled: true,
+				animationEnabled: true,
+				lazy: false,
+				sceneStyle: { backgroundColor: "#EEF1F6" },
+			}}
+		>
+			<TopTabs.Screen name="index" options={{ title: "Home" }} />
+			<TopTabs.Screen name="calendar" options={{ title: "Calendar" }} />
+			<TopTabs.Screen name="settings" options={{ title: "Settings" }} />
+		</TopTabs>
 	);
 };
 
