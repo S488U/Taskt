@@ -16,7 +16,7 @@ const GITHUB_REPO_URL = "https://github.com/S488U/Taskt";
 const AboutScreen = () => {
 	const insets = useSafeAreaInsets();
 	const { hapticsEnabled } = useSettings();
-	const appVersion = Constants.expoConfig?.version ?? "0.2.2";
+	const appVersion = Constants.expoConfig?.version ?? "0.3.0";
 
 	const handleBack = () => {
 		triggerHaptic(hapticsEnabled, "selection");
