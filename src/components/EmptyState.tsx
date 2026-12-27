@@ -15,6 +15,27 @@ export interface EmptyStateProps {
 	onSecondaryAction?: () => void;
 }
 
+const STATE_STYLES: Record<
+	EmptyStateType,
+	{ icon: keyof typeof Ionicons.glyphMap; outerBg: string; iconColor: string }
+> = {
+	first_time: {
+		icon: "calendar-outline",
+		outerBg: "#E0E7FF",
+		iconColor: "#4F46E5",
+	},
+	all_clear: {
+		icon: "checkmark-circle-outline",
+		outerBg: "#DCFCE7",
+		iconColor: "#15803D",
+	},
+	calendar_empty: {
+		icon: "calendar-clear-outline",
+		outerBg: "#E0E7FF",
+		iconColor: "#4F46E5",
+	},
+};
+
 const EmptyState: React.FC<EmptyStateProps> = ({
 	type,
 	title,
@@ -24,19 +45,21 @@ const EmptyState: React.FC<EmptyStateProps> = ({
 	onAction,
 	onSecondaryAction,
 }) => {
-	const iconName =
-		type === "first_time"
-			? "calendar-outline"
-			: type === "all_clear"
-				? "checkmark-circle-outline"
-				: "calendar-clear-outline";
+	const { icon, outerBg, iconColor } = STATE_STYLES[type];
 
 	return (
 		<View className="flex-1 items-center justify-center px-6 py-8">
-			{/* Multi-layered soft glow badge */}
-			<View className="bg-primary/10 mb-6 h-28 w-28 items-center justify-center rounded-full">
-				<View className="bg-surface h-20 w-20 items-center justify-center rounded-full border border-indigo-100 shadow-md">
-					<Ionicons name={iconName} size={40} color="#4F46E5" />
+			{/* Flat M3 Expressive layered tonal badge */}
+			<View
+				style={{
+					backgroundColor: outerBg,
+					borderRadius: 36,
+					marginBottom: 24,
+				}}
+				className="h-28 w-28 items-center justify-center"
+			>
+				<View style={{ borderRadius: 24 }} className="bg-surface h-20 w-20 items-center justify-center">
+					<Ionicons name={icon} size={38} color={iconColor} />
 				</View>
 			</View>
 
@@ -46,11 +69,12 @@ const EmptyState: React.FC<EmptyStateProps> = ({
 				{description}
 			</AppText>
 
-			{/* Primary Action Button */}
+			{/* Primary Action Pill */}
 			{buttonText && onAction && (
 				<Pressable
 					onPress={onAction}
-					className="bg-primary flex-row items-center justify-center gap-2 rounded-full px-6 py-3.5 shadow-lg shadow-indigo-300 active:opacity-90"
+					style={{ backgroundColor: "#4F46E5" }}
+					className="flex-row items-center justify-center gap-2 rounded-full px-7 py-3.5 active:opacity-85"
 				>
 					<Ionicons name="add" size={20} color="#FFFFFF" />
 					<AppText numberOfLines={1} className="font-interSBold text-base text-white">
@@ -59,10 +83,16 @@ const EmptyState: React.FC<EmptyStateProps> = ({
 				</Pressable>
 			)}
 
-			{/* Secondary Action Link / Button */}
+			{/* Secondary Tonal Pill */}
 			{secondaryButtonText && onSecondaryAction && (
-				<Pressable onPress={onSecondaryAction} className="active:bg-secondary/10 mt-3 rounded-full px-5 py-2">
-					<AppText className="font-interMedium text-primary text-sm">{secondaryButtonText}</AppText>
+				<Pressable
+					onPress={onSecondaryAction}
+					style={{ marginTop: 12 }}
+					className="bg-surface rounded-full px-6 py-3 active:bg-indigo-50"
+				>
+					<AppText numberOfLines={1} className="font-interSBold text-primary text-sm">
+						{secondaryButtonText}
+					</AppText>
 				</Pressable>
 			)}
 		</View>
