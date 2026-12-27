@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { Platform } from "react-native";
 import * as IntentLauncher from "expo-intent-launcher";
+import * as Battery from "expo-battery";
 import Constants from "expo-constants";
 import { Temporal } from "@js-temporal/polyfill";
 import type { TaskEntity, Weekday } from "../features/tasks/task.types";
@@ -201,8 +202,46 @@ export async function cancelTaskReminders(notificationIdStr: string | null | und
 }
 
 /**
+ * Checks whether Taskt is exempt from Android battery optimization (Doze restrictions).
+ * Always returns true on non-Android platforms.
+ */
+export async function isBatteryOptimizationExempt(): Promise<boolean> {
+	if (Platform.OS !== "android") return true;
+
+	try {
+		const isOptimized = await Battery.isBatteryOptimizationEnabledAsync();
+		return !isOptimized;
+	} catch (error) {
+		console.warn("Could not check battery optimization status:", error);
+		return false;
+	}
+}
+
+/**
+ * Opens Android's battery optimization settings list so the user can manually enable or disable exemption.
+ * Falls back to the app details screen if the battery list intent cannot be launched.
+ */
+export async function openBatteryOptimizationSettings(): Promise<void> {
+	if (Platform.OS !== "android") return;
+
+	const pkg = Constants.expoConfig?.android?.package || "com.s488u.taskt";
+	try {
+		await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+	} catch (error) {
+		console.warn("Could not open battery optimization settings, falling back to app details:", error);
+		try {
+			await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.APPLICATION_DETAILS_SETTINGS, {
+				data: `package:${pkg}`,
+			});
+		} catch (fallbackError) {
+			console.warn("Could not open app details settings:", fallbackError);
+		}
+	}
+}
+
+/**
  * Prompts the Android system dialog to exempt Taskt from battery optimization / app killing.
- * This ensures notifications trigger even when the screen is locked or the app is cleared from Recents.
+ * Falls back to battery optimization settings if the direct dialog is blocked by the OS/OEM.
  */
 export async function requestBatteryOptimizationExemption(): Promise<void> {
 	if (Platform.OS !== "android") return;
@@ -213,7 +252,62 @@ export async function requestBatteryOptimizationExemption(): Promise<void> {
 			data: `package:${pkg}`,
 		});
 	} catch (error) {
-		console.warn("Could not request battery optimization exemption:", error);
+		console.warn("Could not request battery optimization exemption, opening settings:", error);
+		await openBatteryOptimizationSettings();
+	}
+}
+
+/**
+ * Checks whether the app can schedule exact alarms (Android 12+).
+ * Always returns true on older Android versions and non-Android platforms.
+ */
+export async function hasExactAlarmPermission(): Promise<boolean> {
+	if (Platform.OS !== "android") return true;
+
+	try {
+		const { granted } = await Notifications.getExactAlarmPermissionsAsync();
+		return granted;
+	} catch (error) {
+		console.warn("Could not check exact alarm permission:", error);
+		return false;
+	}
+}
+
+/**
+ * Opens Android's "Alarms & reminders" permission screen for Taskt so the user can grant exact alarms.
+ */
+export async function requestExactAlarmPermission(): Promise<boolean> {
+	if (Platform.OS !== "android") return true;
+
+	try {
+		const { granted } = await Notifications.requestExactAlarmPermissionsAsync();
+		return granted;
+	} catch (error) {
+		console.warn("Could not request exact alarm permission:", error);
+		return false;
+	}
+}
+
+/**
+ * Opens Android's "Alarms & reminders" settings page for Taskt so the user can revoke or review exact alarm access.
+ */
+export async function openExactAlarmSettings(): Promise<void> {
+	if (Platform.OS !== "android") return;
+
+	const pkg = Constants.expoConfig?.android?.package || "com.s488u.taskt";
+	try {
+		await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.REQUEST_SCHEDULE_EXACT_ALARM, {
+			data: `package:${pkg}`,
+		});
+	} catch (error) {
+		console.warn("Could not open exact alarm settings, falling back to app details:", error);
+		try {
+			await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.APPLICATION_DETAILS_SETTINGS, {
+				data: `package:${pkg}`,
+			});
+		} catch (fallbackError) {
+			console.warn("Could not open app details settings:", fallbackError);
+		}
 	}
 }
 
