@@ -185,6 +185,9 @@ const CalendarScreen = () => {
 						if (currentTask?.notificationId) {
 							await cancelTaskReminders(currentTask.notificationId);
 							await taskService.updateNotificationId(id, null);
+							setAllTasks((prev) =>
+								prev.map((item) => (item.id === id ? { ...item, notificationId: null } : item))
+							);
 						}
 					} else if (currentTask) {
 						const newNotificationId = await scheduleTaskReminder({
