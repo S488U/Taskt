@@ -6,6 +6,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AppText from "../../components/AppText";
 import Header from "../../components/Header";
 import ToggleSwitch from "../../components/ToggleSwitch";
+import ExpressiveItem from "../../components/ExpressiveItem";
 import { useSettings } from "../../context/SettingsContext";
 import {
 	isBatteryOptimizationExempt,
@@ -132,7 +133,7 @@ const SettingsPage = () => {
 	};
 
 	return (
-		<View className="bg-background flex-1">
+		<View style={{ backgroundColor: "#EEF1F6" }} className="flex-1">
 			<ScrollView
 				className="flex-1"
 				contentContainerStyle={{ padding: 16, paddingBottom: 110, gap: 20 }}
@@ -148,13 +149,17 @@ const SettingsPage = () => {
 					<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
 						Appearance
 					</AppText>
-					<View className="border-border bg-surface overflow-hidden rounded-2xl border">
+					<View>
 						{/* Compact Greeter */}
-						<View className="border-border flex-row items-center justify-between border-b p-4">
+						<ExpressiveItem
+							isFirst
+							isLast={false}
+							className="bg-surface flex-row items-center justify-between px-5 py-4"
+						>
 							<View className="flex-1 pr-3">
 								<AppText className="font-interMedium text-text text-base">Compact Header</AppText>
-								<AppText className="text-secondary font-inter text-xs">
-									Make the greeting title smaller on the home screen
+								<AppText className="text-secondary font-inter mt-0.5 text-xs">
+									Make the greeting title smaller on home
 								</AppText>
 							</View>
 							<ToggleSwitch
@@ -164,14 +169,18 @@ const SettingsPage = () => {
 									setGreeterSize(val);
 								}}
 							/>
-						</View>
+						</ExpressiveItem>
 
 						{/* Show Progress Card */}
-						<View className="border-border flex-row items-center justify-between border-b p-4">
+						<ExpressiveItem
+							isFirst={false}
+							isLast={false}
+							className="bg-surface flex-row items-center justify-between px-5 py-4"
+						>
 							<View className="flex-1 pr-3">
 								<AppText className="font-interMedium text-text text-base">Show Progress Card</AppText>
-								<AppText className="text-secondary font-inter text-xs">
-									Display daily completion percentage on the home screen
+								<AppText className="text-secondary font-inter mt-0.5 text-xs">
+									Display daily completion percentage
 								</AppText>
 							</View>
 							<ToggleSwitch
@@ -181,14 +190,18 @@ const SettingsPage = () => {
 									setShowProgressCard(val);
 								}}
 							/>
-						</View>
+						</ExpressiveItem>
 
 						{/* Hide Completed Tasks */}
-						<View className="border-border flex-row items-center justify-between border-b p-4">
+						<ExpressiveItem
+							isFirst={false}
+							isLast={false}
+							className="bg-surface flex-row items-center justify-between px-5 py-4"
+						>
 							<View className="flex-1 pr-3">
 								<AppText className="font-interMedium text-text text-base">Hide Completed Tasks</AppText>
-								<AppText className="text-secondary font-inter text-xs">
-									Hide finished tasks instead of fading and moving them to the bottom
+								<AppText className="text-secondary font-inter mt-0.5 text-xs">
+									Hide finished tasks from the list
 								</AppText>
 							</View>
 							<ToggleSwitch
@@ -198,16 +211,20 @@ const SettingsPage = () => {
 									setHideCompletedTasks(val);
 								}}
 							/>
-						</View>
+						</ExpressiveItem>
 
 						{/* Hide Recurring Calendar Dots */}
-						<View className="flex-row items-center justify-between p-4">
+						<ExpressiveItem
+							isFirst={false}
+							isLast
+							className="bg-surface flex-row items-center justify-between px-5 py-4"
+						>
 							<View className="flex-1 pr-3">
 								<AppText className="font-interMedium text-text text-base">
 									Hide Repeating Calendar Dots
 								</AppText>
-								<AppText className="text-secondary font-inter text-xs">
-									Only show calendar dot markers for one-time tasks
+								<AppText className="text-secondary font-inter mt-0.5 text-xs">
+									Show dot markers only for one-time tasks
 								</AppText>
 							</View>
 							<ToggleSwitch
@@ -217,7 +234,7 @@ const SettingsPage = () => {
 									setHideRecurringCalendarDots(val);
 								}}
 							/>
-						</View>
+						</ExpressiveItem>
 					</View>
 				</View>
 
@@ -226,15 +243,17 @@ const SettingsPage = () => {
 					<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
 						Interaction & System
 					</AppText>
-					<View className="border-border bg-surface overflow-hidden rounded-2xl border">
+					<View>
 						{/* Haptic Feedback */}
-						<View
-							className={`${isAndroid ? "border-border border-b" : ""} flex-row items-center justify-between p-4`}
+						<ExpressiveItem
+							isFirst
+							isLast={!isAndroid}
+							className="bg-surface flex-row items-center justify-between px-5 py-4"
 						>
 							<View className="flex-1 pr-3">
 								<AppText className="font-interMedium text-text text-base">Haptic Feedback</AppText>
-								<AppText className="text-secondary font-inter text-xs">
-									Vibrate on button taps, swipes, and task completion
+								<AppText className="text-secondary font-inter mt-0.5 text-xs">
+									Vibrate on taps, swipes, and completion
 								</AppText>
 							</View>
 							<ToggleSwitch
@@ -244,21 +263,23 @@ const SettingsPage = () => {
 									setHapticsEnabled(val);
 								}}
 							/>
-						</View>
+						</ExpressiveItem>
 
 						{/* Background Reminders (Android) */}
 						{isAndroid && (
-							<View
-								className={`${supportsExactAlarmSetting ? "border-border border-b" : ""} flex-row items-center justify-between p-4`}
+							<ExpressiveItem
+								isFirst={false}
+								isLast={!supportsExactAlarmSetting}
+								className="bg-surface flex-row items-center justify-between px-5 py-4"
 							>
 								<View className="flex-1 pr-3">
 									<AppText className="font-interMedium text-text text-base">
 										Background Reminders
 									</AppText>
-									<AppText className="text-secondary font-inter text-xs">
+									<AppText className="text-secondary font-inter mt-0.5 text-xs">
 										{bgRemindersEnabled
-											? "Unrestricted: alarms stay active in the background"
-											: "Restricted by battery optimization, so reminders may be killed"}
+											? "Unrestricted: alarms stay active"
+											: "Restricted by battery optimization"}
 									</AppText>
 								</View>
 								<ToggleSwitch
@@ -266,20 +287,24 @@ const SettingsPage = () => {
 									disabled={isUpdatingReminderSettings}
 									onValueChange={handleToggleBackgroundReminders}
 								/>
-							</View>
+							</ExpressiveItem>
 						)}
 
 						{/* Exact Alarms (Android 12+) */}
 						{supportsExactAlarmSetting && (
-							<View className="flex-row items-center justify-between p-4">
+							<ExpressiveItem
+								isFirst={false}
+								isLast
+								className="bg-surface flex-row items-center justify-between px-5 py-4"
+							>
 								<View className="flex-1 pr-3">
 									<AppText className="font-interMedium text-text text-base">Exact Alarms</AppText>
-									<AppText className="text-secondary font-inter text-xs">
+									<AppText className="text-secondary font-inter mt-0.5 text-xs">
 										{bgRemindersEnabled && exactAlarmsEnabled
-											? "Automatically allowed while Background Reminders is on"
+											? "Allowed while Background Reminders is on"
 											: exactAlarmsEnabled
-												? "Reminders fire at the exact scheduled minute"
-												: "Alarms may be delayed by Android to save battery"}
+												? "Reminders fire at the exact minute"
+												: "Alarms may be delayed to save battery"}
 									</AppText>
 								</View>
 								<ToggleSwitch
@@ -287,7 +312,7 @@ const SettingsPage = () => {
 									disabled={isUpdatingReminderSettings || (bgRemindersEnabled && exactAlarmsEnabled)}
 									onValueChange={handleToggleExactAlarms}
 								/>
-							</View>
+							</ExpressiveItem>
 						)}
 					</View>
 				</View>
@@ -297,49 +322,53 @@ const SettingsPage = () => {
 					<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
 						Data Management
 					</AppText>
-					<View className="border-border bg-surface overflow-hidden rounded-2xl border">
+					<View>
 						{/* Export Tasks */}
-						<Pressable
-							onPress={handleExportTasks}
-							className="border-border flex-row items-center justify-between border-b p-4 active:bg-slate-50"
-						>
-							<View className="flex-row items-center gap-3">
-								<View className="h-9 w-9 items-center justify-center rounded-full bg-indigo-50">
-									<Ionicons name="share-outline" size={20} color="#4F46E5" />
+						<ExpressiveItem isFirst isLast={false}>
+							<Pressable
+								onPress={handleExportTasks}
+								className="flex-row items-center justify-between px-5 py-4 active:bg-indigo-50"
+							>
+								<View className="flex-row items-center gap-3">
+									<View className="h-9 w-9 items-center justify-center rounded-full bg-indigo-50">
+										<Ionicons name="share-outline" size={20} color="#4F46E5" />
+									</View>
+									<View>
+										<AppText className="font-interMedium text-text text-base">Export Tasks</AppText>
+										<AppText className="text-secondary font-inter mt-0.5 text-xs">
+											Backup or share tasks as a JSON file
+										</AppText>
+									</View>
 								</View>
-								<View>
-									<AppText className="font-interMedium text-text text-base">Export Tasks</AppText>
-									<AppText className="text-secondary font-inter text-xs">
-										Backup or share tasks as a JSON file
-									</AppText>
-								</View>
-							</View>
-							<MaterialIcons name="chevron-right" size={24} color="#64748B" />
-						</Pressable>
+								<MaterialIcons name="chevron-right" size={24} color="#64748B" />
+							</Pressable>
+						</ExpressiveItem>
 
 						{/* Clear All Tasks */}
-						<Pressable
-							onPress={() => {
-								triggerHaptic(hapticsEnabled);
-								setShowClearModal(true);
-							}}
-							className="flex-row items-center justify-between p-4 active:bg-red-50"
-						>
-							<View className="flex-row items-center gap-3">
-								<View className="h-9 w-9 items-center justify-center rounded-full bg-red-50">
-									<Ionicons name="trash-outline" size={20} color="#EF4444" />
+						<ExpressiveItem isFirst={false} isLast>
+							<Pressable
+								onPress={() => {
+									triggerHaptic(hapticsEnabled);
+									setShowClearModal(true);
+								}}
+								className="flex-row items-center justify-between px-5 py-4 active:bg-red-50"
+							>
+								<View className="flex-row items-center gap-3">
+									<View className="h-9 w-9 items-center justify-center rounded-full bg-red-50">
+										<Ionicons name="trash-outline" size={20} color="#EF4444" />
+									</View>
+									<View>
+										<AppText className="font-interMedium text-danger text-base">
+											Clear All Tasks
+										</AppText>
+										<AppText className="text-secondary font-inter mt-0.5 text-xs">
+											Remove all tasks and active alarms
+										</AppText>
+									</View>
 								</View>
-								<View>
-									<AppText className="font-interMedium text-danger text-base">
-										Clear All Tasks
-									</AppText>
-									<AppText className="text-secondary font-inter text-xs">
-										Permanently remove all tasks and active alarms
-									</AppText>
-								</View>
-							</View>
-							<MaterialIcons name="chevron-right" size={24} color="#64748B" />
-						</Pressable>
+								<MaterialIcons name="chevron-right" size={24} color="#64748B" />
+							</Pressable>
+						</ExpressiveItem>
 					</View>
 				</View>
 
@@ -348,57 +377,65 @@ const SettingsPage = () => {
 					<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
 						About & Legal
 					</AppText>
-					<View className="border-border bg-surface overflow-hidden rounded-2xl border">
+					<View>
 						{/* About Taskt */}
-						<Pressable
-							onPress={() => {
-								triggerHaptic(hapticsEnabled);
-								router.push("/about");
-							}}
-							className="border-border flex-row items-center justify-between border-b p-4 active:bg-slate-50"
-						>
-							<View>
-								<AppText className="font-interMedium text-text text-base">About Taskt</AppText>
-								<AppText className="text-secondary font-inter text-xs">
-									Version, offline philosophy, and credits
-								</AppText>
-							</View>
-							<MaterialIcons name="chevron-right" size={24} color="#64748B" />
-						</Pressable>
+						<ExpressiveItem isFirst isLast={false}>
+							<Pressable
+								onPress={() => {
+									triggerHaptic(hapticsEnabled);
+									router.push("/about");
+								}}
+								className="flex-row items-center justify-between px-5 py-4 active:bg-indigo-50"
+							>
+								<View>
+									<AppText className="font-interMedium text-text text-base">About Taskt</AppText>
+									<AppText className="text-secondary font-inter mt-0.5 text-xs">
+										Version, offline philosophy, and credits
+									</AppText>
+								</View>
+								<MaterialIcons name="chevron-right" size={24} color="#64748B" />
+							</Pressable>
+						</ExpressiveItem>
 
 						{/* Privacy Policy */}
-						<Pressable
-							onPress={() => {
-								triggerHaptic(hapticsEnabled);
-								setShowPrivacyModal(true);
-							}}
-							className="border-border flex-row items-center justify-between border-b p-4 active:bg-slate-50"
-						>
-							<View>
-								<AppText className="font-interMedium text-text text-base">Privacy Policy</AppText>
-								<AppText className="text-secondary font-inter text-xs">
-									Zero-tracking, local-first data policy
-								</AppText>
-							</View>
-							<MaterialIcons name="chevron-right" size={24} color="#64748B" />
-						</Pressable>
+						<ExpressiveItem isFirst={false} isLast={false}>
+							<Pressable
+								onPress={() => {
+									triggerHaptic(hapticsEnabled);
+									setShowPrivacyModal(true);
+								}}
+								className="flex-row items-center justify-between px-5 py-4 active:bg-indigo-50"
+							>
+								<View>
+									<AppText className="font-interMedium text-text text-base">Privacy Policy</AppText>
+									<AppText className="text-secondary font-inter mt-0.5 text-xs">
+										Zero-tracking, local-first data policy
+									</AppText>
+								</View>
+								<MaterialIcons name="chevron-right" size={24} color="#64748B" />
+							</Pressable>
+						</ExpressiveItem>
 
 						{/* Terms and Conditions */}
-						<Pressable
-							onPress={() => {
-								triggerHaptic(hapticsEnabled);
-								setShowTermsModal(true);
-							}}
-							className="flex-row items-center justify-between p-4 active:bg-slate-50"
-						>
-							<View>
-								<AppText className="font-interMedium text-text text-base">Terms & Conditions</AppText>
-								<AppText className="text-secondary font-inter text-xs">
-									Usage terms and system reminder guidance
-								</AppText>
-							</View>
-							<MaterialIcons name="chevron-right" size={24} color="#64748B" />
-						</Pressable>
+						<ExpressiveItem isFirst={false} isLast>
+							<Pressable
+								onPress={() => {
+									triggerHaptic(hapticsEnabled);
+									setShowTermsModal(true);
+								}}
+								className="flex-row items-center justify-between px-5 py-4 active:bg-indigo-50"
+							>
+								<View>
+									<AppText className="font-interMedium text-text text-base">
+										Terms & Conditions
+									</AppText>
+									<AppText className="text-secondary font-inter mt-0.5 text-xs">
+										Usage terms and system reminder guidance
+									</AppText>
+								</View>
+								<MaterialIcons name="chevron-right" size={24} color="#64748B" />
+							</Pressable>
+						</ExpressiveItem>
 					</View>
 				</View>
 			</ScrollView>
