@@ -35,8 +35,6 @@ const SettingsPage = () => {
 	} = useSettings();
 
 	const [showClearModal, setShowClearModal] = useState(false);
-	const [showPrivacyModal, setShowPrivacyModal] = useState(false);
-	const [showTermsModal, setShowTermsModal] = useState(false);
 	const [isClearing, setIsClearing] = useState(false);
 	const [bgRemindersEnabled, setBgRemindersEnabled] = useState(false);
 	const [exactAlarmsEnabled, setExactAlarmsEnabled] = useState(false);
@@ -372,71 +370,28 @@ const SettingsPage = () => {
 					</View>
 				</View>
 
-				{/* 4. ABOUT & LEGAL */}
+				{/* 4. ABOUT */}
 				<View className="gap-2">
 					<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
-						About & Legal
+						About
 					</AppText>
-					<View>
-						{/* About Taskt */}
-						<ExpressiveItem isFirst isLast={false}>
-							<Pressable
-								onPress={() => {
-									triggerHaptic(hapticsEnabled);
-									router.push("/about");
-								}}
-								className="flex-row items-center justify-between px-5 py-4 active:bg-indigo-50"
-							>
-								<View>
-									<AppText className="font-interMedium text-text text-base">About Taskt</AppText>
-									<AppText className="text-secondary font-inter mt-0.5 text-xs">
-										Version, offline philosophy, and credits
-									</AppText>
-								</View>
-								<MaterialIcons name="chevron-right" size={24} color="#64748B" />
-							</Pressable>
-						</ExpressiveItem>
-
-						{/* Privacy Policy */}
-						<ExpressiveItem isFirst={false} isLast={false}>
-							<Pressable
-								onPress={() => {
-									triggerHaptic(hapticsEnabled);
-									setShowPrivacyModal(true);
-								}}
-								className="flex-row items-center justify-between px-5 py-4 active:bg-indigo-50"
-							>
-								<View>
-									<AppText className="font-interMedium text-text text-base">Privacy Policy</AppText>
-									<AppText className="text-secondary font-inter mt-0.5 text-xs">
-										Zero-tracking, local-first data policy
-									</AppText>
-								</View>
-								<MaterialIcons name="chevron-right" size={24} color="#64748B" />
-							</Pressable>
-						</ExpressiveItem>
-
-						{/* Terms and Conditions */}
-						<ExpressiveItem isFirst={false} isLast>
-							<Pressable
-								onPress={() => {
-									triggerHaptic(hapticsEnabled);
-									setShowTermsModal(true);
-								}}
-								className="flex-row items-center justify-between px-5 py-4 active:bg-indigo-50"
-							>
-								<View>
-									<AppText className="font-interMedium text-text text-base">
-										Terms & Conditions
-									</AppText>
-									<AppText className="text-secondary font-inter mt-0.5 text-xs">
-										Usage terms and system reminder guidance
-									</AppText>
-								</View>
-								<MaterialIcons name="chevron-right" size={24} color="#64748B" />
-							</Pressable>
-						</ExpressiveItem>
-					</View>
+					<ExpressiveItem isFirst isLast>
+						<Pressable
+							onPress={() => {
+								triggerHaptic(hapticsEnabled, "selection");
+								router.push("/about");
+							}}
+							className="flex-row items-center justify-between px-5 py-4 active:bg-indigo-50"
+						>
+							<View>
+								<AppText className="font-interMedium text-text text-base">About Taskt</AppText>
+								<AppText className="text-secondary font-inter mt-0.5 text-xs">
+									Version, privacy policy, and terms
+								</AppText>
+							</View>
+							<MaterialIcons name="chevron-right" size={24} color="#64748B" />
+						</Pressable>
+					</ExpressiveItem>
 				</View>
 			</ScrollView>
 
@@ -448,8 +403,8 @@ const SettingsPage = () => {
 				onRequestClose={() => setShowClearModal(false)}
 			>
 				<View className="flex-1 items-center justify-center bg-black/50 p-6">
-					<View className="border-border bg-surface w-full max-w-sm rounded-3xl border p-6 shadow-xl">
-						<View className="mb-4 h-12 w-12 items-center justify-center rounded-full bg-red-100">
+					<View className="bg-surface w-full max-w-sm rounded-3xl p-6">
+						<View className="mb-4 h-12 w-12 items-center justify-center rounded-full bg-red-50">
 							<Ionicons name="trash-outline" size={24} color="#EF4444" />
 						</View>
 
@@ -459,117 +414,23 @@ const SettingsPage = () => {
 							cannot be undone.
 						</AppText>
 
-						<View className="mt-6 flex-row justify-end gap-3">
+						<View className="mt-6 flex-row justify-end gap-2">
 							<Pressable
 								onPress={() => setShowClearModal(false)}
-								className="rounded-xl px-4 py-2.5 active:bg-slate-100"
+								className="rounded-full px-5 py-2.5 active:bg-slate-100"
 							>
 								<AppText className="font-interMedium text-secondary text-sm">Cancel</AppText>
 							</Pressable>
 							<Pressable
 								onPress={handleClearAll}
 								disabled={isClearing}
-								className="rounded-xl bg-red-500 px-5 py-2.5 active:bg-red-600"
+								className="rounded-full bg-red-500 px-5 py-2.5 active:bg-red-600"
 							>
 								<AppText className="font-interBold text-sm text-white">
 									{isClearing ? "Clearing..." : "Clear All"}
 								</AppText>
 							</Pressable>
 						</View>
-					</View>
-				</View>
-			</Modal>
-
-			{/* ================= MODAL: PRIVACY POLICY ================= */}
-			<Modal
-				visible={showPrivacyModal}
-				transparent
-				animationType="slide"
-				onRequestClose={() => setShowPrivacyModal(false)}
-			>
-				<View className="flex-1 justify-end bg-black/50">
-					<View className="border-border bg-surface max-h-[80%] rounded-t-3xl border-t p-6 shadow-2xl">
-						<View className="border-border flex-row items-center justify-between border-b pb-3">
-							<AppText className="font-interBold text-text text-xl">Privacy Policy</AppText>
-							<Pressable onPress={() => setShowPrivacyModal(false)} className="p-1">
-								<Ionicons name="close" size={24} color="#64748B" />
-							</Pressable>
-						</View>
-
-						<ScrollView className="mt-4 gap-3" showsVerticalScrollIndicator={false}>
-							<AppText className="font-interBold text-text text-sm">1. Local-First Storage</AppText>
-							<AppText className="text-secondary text-xs leading-5">
-								Taskt stores all your tasks, schedules, and custom settings locally on your device via
-								SQLite. We do not transmit or store your personal tasks on any remote servers.
-							</AppText>
-
-							<AppText className="font-interBold text-text mt-2 text-sm">2. Zero Tracking</AppText>
-							<AppText className="text-secondary text-xs leading-5">
-								We do not collect personal identifiers, usage telemetry, advertising IDs, or analytics.
-							</AppText>
-
-							<AppText className="font-interBold text-text mt-2 text-sm">3. Device Permissions</AppText>
-							<AppText className="text-secondary text-xs leading-5">
-								Notifications and exact alarm permissions are used solely to alert you of tasks you
-								explicitly scheduled.
-							</AppText>
-
-							<AppText className="font-interBold text-text mt-2 text-sm">4. Contact</AppText>
-							<AppText className="text-secondary pb-6 text-xs leading-5">
-								For any privacy questions or data requests, contact us at:{"\n"}
-								<AppText className="font-interSBold text-primary">shahabasahx@gmail.com</AppText>
-							</AppText>
-						</ScrollView>
-					</View>
-				</View>
-			</Modal>
-
-			{/* ================= MODAL: TERMS & CONDITIONS ================= */}
-			<Modal
-				visible={showTermsModal}
-				transparent
-				animationType="slide"
-				onRequestClose={() => setShowTermsModal(false)}
-			>
-				<View className="flex-1 justify-end bg-black/50">
-					<View className="border-border bg-surface max-h-[80%] rounded-t-3xl border-t p-6 shadow-2xl">
-						<View className="border-border flex-row items-center justify-between border-b pb-3">
-							<AppText className="font-interBold text-text text-xl">Terms & Conditions</AppText>
-							<Pressable onPress={() => setShowTermsModal(false)} className="p-1">
-								<Ionicons name="close" size={24} color="#64748B" />
-							</Pressable>
-						</View>
-
-						<ScrollView className="mt-4 gap-3" showsVerticalScrollIndicator={false}>
-							<AppText className="font-interBold text-text text-sm">1. Acceptance of Terms</AppText>
-							<AppText className="text-secondary text-xs leading-5">
-								By using Taskt, you agree to these terms. Taskt is provided as a personal offline task
-								management utility.
-							</AppText>
-
-							<AppText className="font-interBold text-text mt-2 text-sm">
-								2. Reliability of Reminders
-							</AppText>
-							<AppText className="text-secondary text-xs leading-5">
-								Taskt schedules reminders through Android&apos;s alarm system. Manufacturers and
-								battery-saver mechanisms may occasionally delay or suppress notifications if battery
-								optimization is enabled.
-							</AppText>
-
-							<AppText className="font-interBold text-text mt-2 text-sm">
-								3. Disclaimer of Warranties
-							</AppText>
-							<AppText className="text-secondary text-xs leading-5">
-								The app is provided &quot;as is&quot; without warranty of any kind. You are responsible
-								for backing up your critical tasks via the export feature.
-							</AppText>
-
-							<AppText className="font-interBold text-text mt-2 text-sm">4. Support & Feedback</AppText>
-							<AppText className="text-secondary pb-6 text-xs leading-5">
-								For support or feedback, reach out to:{"\n"}
-								<AppText className="font-interSBold text-primary">shahabasahx@gmail.com</AppText>
-							</AppText>
-						</ScrollView>
 					</View>
 				</View>
 			</Modal>
