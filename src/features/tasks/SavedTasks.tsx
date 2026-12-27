@@ -1,10 +1,11 @@
-import { FlatList, View } from "react-native";
 import { useCallback, useMemo, useState } from "react";
+import { ScrollView, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Temporal } from "@js-temporal/polyfill";
 
 // components
 import Card from "../../components/Card";
+import { EXPRESSIVE_GAP } from "../../components/ExpressiveItem";
 import AppText from "../../components/AppText";
 import ProgressCard from "../../components/ProgressCard";
 import EmptyState from "../../components/EmptyState";
@@ -62,6 +63,40 @@ const SavedTasks = () => {
 		return isTaskCompletedForDate(task);
 	}, []);
 
+	const isTaskMissed = useCallback(
+		(task: TaskEntity) => {
+			if (isTaskDone(task)) return false;
+
+			try {
+				const now = Temporal.Now.plainDateTimeISO();
+				const today = now.toPlainDate();
+				const nowTime = now.toPlainTime();
+
+				if (task.kind === "one_time") {
+					if (!task.dueDate) return false;
+					const dueDate = Temporal.PlainDate.from(task.dueDate);
+					const dateCmp = Temporal.PlainDate.compare(dueDate, today);
+					if (dateCmp < 0) return true;
+					if (dateCmp === 0 && task.dueTime) {
+						const dueTime = Temporal.PlainTime.from(task.dueTime);
+						return Temporal.PlainTime.compare(dueTime, nowTime) < 0;
+					}
+					return false;
+				}
+
+				if (task.kind === "recurring" && isForToday(task) && task.dueTime) {
+					const dueTime = Temporal.PlainTime.from(task.dueTime);
+					return Temporal.PlainTime.compare(dueTime, nowTime) < 0;
+				}
+
+				return false;
+			} catch {
+				return false;
+			}
+		},
+		[isForToday, isTaskDone]
+	);
+
 	const dailyTasks = useMemo(() => {
 		return allTasks.filter(isForToday);
 	}, [allTasks, isForToday]);
@@ -74,17 +109,19 @@ const SavedTasks = () => {
 		};
 	}, [viewAll, allTasks, dailyTasks, isTaskDone]);
 
-	const visibleTasks = useMemo(() => {
+	const groupedTasks = useMemo(() => {
 		const baseTasks = viewAll ? allTasks : dailyTasks;
-		const filtered = hideCompletedTasks ? baseTasks.filter((item) => !isTaskDone(item)) : baseTasks;
+		const missed = allTasks.filter(isTaskMissed);
+		const missedIds = new Set(missed.map((item) => item.id));
 
-		return [...filtered].sort((a, b) => {
-			const aDone = isTaskDone(a);
-			const bDone = isTaskDone(b);
-			if (aDone === bDone) return 0;
-			return aDone ? 1 : -1;
-		});
-	}, [allTasks, viewAll, dailyTasks, hideCompletedTasks, isTaskDone]);
+		const pending = baseTasks.filter((item) => !isTaskDone(item) && !missedIds.has(item.id));
+		const completed = hideCompletedTasks ? [] : baseTasks.filter(isTaskDone);
+
+		return { missed, pending, completed };
+	}, [allTasks, viewAll, dailyTasks, hideCompletedTasks, isTaskDone, isTaskMissed]);
+
+	const hasVisibleTasks =
+		groupedTasks.missed.length > 0 || groupedTasks.pending.length > 0 || groupedTasks.completed.length > 0;
 
 	const handleToggle = useCallback(
 		async (id: string, nextChecked: boolean) => {
@@ -171,18 +208,35 @@ const SavedTasks = () => {
 		[hapticsEnabled]
 	);
 
-	const keyExtractor = useCallback((item: TaskEntity) => item.id, []);
+	const renderGroup = useCallback(
+		(tasks: TaskEntity[], header?: string) => {
+			if (tasks.length === 0) return null;
 
-	const renderItem = useCallback(
-		({ item }: { item: TaskEntity }) => (
-			<Card
-				item={item}
-				checked={isTaskDone(item)}
-				onDelete={handleDelete}
-				onToggle={handleToggle}
-				onPress={handleViewTask}
-			/>
-		),
+			return (
+				<View className="gap-2">
+					{header && (
+						<AppText className="font-interSBold text-secondary px-1 text-xs tracking-wider uppercase">
+							{header}
+						</AppText>
+					)}
+					<View>
+						{tasks.map((item, index) => (
+							<Card
+								key={item.id}
+								item={item}
+								checked={isTaskDone(item)}
+								isFirst={index === 0}
+								isLast={index === tasks.length - 1}
+								bottomGap={index === tasks.length - 1 ? 0 : EXPRESSIVE_GAP}
+								onDelete={handleDelete}
+								onToggle={handleToggle}
+								onPress={handleViewTask}
+							/>
+						))}
+					</View>
+				</View>
+			);
+		},
 		[handleDelete, handleToggle, handleViewTask, isTaskDone]
 	);
 
@@ -202,8 +256,8 @@ const SavedTasks = () => {
 		);
 	}
 
-	// State 2: Daily Clear (Tasks exist in DB, but none scheduled for today or all done)
-	if (visibleTasks.length === 0) {
+	// State 2: Daily Clear (Tasks exist in DB, but none scheduled for today, missed, or all done)
+	if (!hasVisibleTasks) {
 		return (
 			<>
 				{showProgressCard && todoExtra.length > 0 && <ProgressCard todoExtra={todoExtra} />}
@@ -245,17 +299,22 @@ const SavedTasks = () => {
 					{viewAll ? "View Today" : "View All"}
 				</AppText>
 			</View>
-			<FlatList
+			<ScrollView
 				className="flex-1"
-				data={visibleTasks}
-				keyExtractor={keyExtractor}
-				renderItem={renderItem}
-				contentContainerClassName="flex flex-col gap-2 pb-12 px-1 pt-1"
+				contentContainerStyle={{ paddingHorizontal: 4, paddingTop: 4, paddingBottom: 96, gap: 16 }}
 				showsVerticalScrollIndicator={false}
-				removeClippedSubviews={true}
-				maxToRenderPerBatch={8}
-				windowSize={5}
-			/>
+			>
+				{renderGroup(groupedTasks.missed, "Overdue")}
+				{renderGroup(
+					groupedTasks.pending,
+					groupedTasks.missed.length > 0 || groupedTasks.completed.length > 0
+						? viewAll
+							? "Upcoming"
+							: "Up Next"
+						: undefined
+				)}
+				{renderGroup(groupedTasks.completed, "Completed")}
+			</ScrollView>
 			<FloatingButton
 				icon={<FontAwesome6 name="add" size={20} color="#FFFFFF" />}
 				onPress={() => {
