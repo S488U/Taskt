@@ -1,5 +1,6 @@
 import React, { memo, useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { View, Pressable, FlatList } from "react-native";
+import { View, Pressable } from "react-native";
+import { FlatList } from "react-native-gesture-handler";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Temporal } from "@js-temporal/polyfill";
