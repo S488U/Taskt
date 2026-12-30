@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AppState, Pressable, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { router, useFocusEffect } from "expo-router";
 import { Temporal } from "@js-temporal/polyfill";
@@ -16,7 +16,7 @@ import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { taskService } from "../../db/taskService";
 import type { TaskEntity, TaskStatus } from "./task.types";
 import { DAY_LABELS, isTaskCompletedForDate } from "../../utils/scheduleUtils";
-import { cancelTaskReminders, scheduleTaskReminder } from "../../utils/notificationService";
+import { cancelTaskReminders, scheduleTaskReminder, subscribeTasksChanged } from "../../utils/notificationService";
 import { useSettings } from "../../context/SettingsContext";
 import { triggerHaptic } from "../../utils/haptics";
 
@@ -25,20 +25,35 @@ const SavedTasks = () => {
 	const [viewAll, setViewAll] = useState(false);
 	const { showProgressCard, hapticsEnabled, hideCompletedTasks } = useSettings();
 
-	const loadTasks = async () => {
+	const loadTasks = useCallback(async () => {
 		try {
 			const tasks = await taskService.getAllTask();
 			setAllTasks(tasks || []);
 		} catch (error) {
 			console.error("Error loading tasks from db:", error);
 		}
-	};
+	}, []);
 
 	useFocusEffect(
 		useCallback(() => {
 			loadTasks();
-		}, [])
+		}, [loadTasks])
 	);
+
+	useEffect(() => {
+		const unsubscribe = subscribeTasksChanged(() => {
+			loadTasks();
+		});
+		const appStateSub = AppState.addEventListener("change", (nextState) => {
+			if (nextState === "active") {
+				loadTasks();
+			}
+		});
+		return () => {
+			unsubscribe();
+			appStateSub.remove();
+		};
+	}, [loadTasks]);
 
 	const isForToday = useCallback((task: TaskEntity) => {
 		try {

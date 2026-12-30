@@ -1,5 +1,5 @@
 import React, { memo, useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { View, Pressable } from "react-native";
+import { AppState, View, Pressable } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -14,7 +14,7 @@ import { EXPRESSIVE_GAP } from "../../components/ExpressiveItem";
 import { taskService } from "../../db/taskService";
 import type { TaskEntity, TaskStatus } from "../tasks/task.types";
 import { DAY_LABELS, isTaskCompletedForDate } from "../../utils/scheduleUtils";
-import { cancelTaskReminders, scheduleTaskReminder } from "../../utils/notificationService";
+import { cancelTaskReminders, scheduleTaskReminder, subscribeTasksChanged } from "../../utils/notificationService";
 import { getToday, getCalendarDates, formatSelectedDate } from "../../utils/temporal/datePicker";
 import { useSettings } from "../../context/SettingsContext";
 import { triggerHaptic } from "../../utils/haptics";
@@ -153,6 +153,21 @@ const CalendarScreen = () => {
 			loadTasks();
 		}, [loadTasks])
 	);
+
+	useEffect(() => {
+		const unsubscribe = subscribeTasksChanged(() => {
+			loadTasks();
+		});
+		const appStateSub = AppState.addEventListener("change", (nextState) => {
+			if (nextState === "active") {
+				loadTasks();
+			}
+		});
+		return () => {
+			unsubscribe();
+			appStateSub.remove();
+		};
+	}, [loadTasks]);
 
 	// Navigation
 	const goToPreviousMonth = useCallback(() => {

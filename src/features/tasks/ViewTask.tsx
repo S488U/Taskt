@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useMemo } from "react";
-import { View, ScrollView, Pressable, Modal } from "react-native";
+import React, { useState, useCallback, useEffect, useMemo } from "react";
+import { AppState, View, ScrollView, Pressable, Modal } from "react-native";
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons, Ionicons } from "@expo/vector-icons";
@@ -18,7 +18,7 @@ import { useSettings } from "../../context/SettingsContext";
 import { triggerHaptic } from "../../utils/haptics";
 import { parseDate, parseTime } from "../../utils/dateTime";
 import { DAY_LABELS, isTaskCompletedForDate } from "../../utils/scheduleUtils";
-import { cancelTaskReminders, scheduleTaskReminder } from "../../utils/notificationService";
+import { cancelTaskReminders, scheduleTaskReminder, subscribeTasksChanged } from "../../utils/notificationService";
 
 const BACKDROP_COLOR = "#EEF1F6";
 
@@ -65,6 +65,21 @@ const ViewTask = () => {
 			fetchTask();
 		}, [fetchTask])
 	);
+
+	useEffect(() => {
+		const unsubscribe = subscribeTasksChanged(() => {
+			fetchTask();
+		});
+		const appStateSub = AppState.addEventListener("change", (nextState) => {
+			if (nextState === "active") {
+				fetchTask();
+			}
+		});
+		return () => {
+			unsubscribe();
+			appStateSub.remove();
+		};
+	}, [fetchTask]);
 
 	const handleBack = () => {
 		triggerHaptic(hapticsEnabled, "selection");
