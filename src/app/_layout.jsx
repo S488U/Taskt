@@ -1,9 +1,11 @@
 import "../../global.css";
-import { useEffect } from "react";
+import "../utils/notificationTasks";
+import { useEffect, useRef } from "react";
 
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
+import * as Notifications from "expo-notifications";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -14,7 +16,13 @@ import migrations from "../../drizzle/migrations";
 
 import { SettingsProvider } from "../context/SettingsContext";
 import { TaskDraftProvider } from "../context/TaskDraftContext";
-import { setupNotificationChannel, requestNotificationPermissions } from "../utils/notificationService";
+import {
+	setupNotificationChannel,
+	setupNotificationCategories,
+	requestNotificationPermissions,
+	handleNotificationAction,
+	syncPendingTaskRemindersOnce,
+} from "../utils/notificationService";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -28,12 +36,14 @@ const RootLayout = () => {
 	});
 
 	const { success: isDbReady, error: dbError } = useMigrations(db, migrations);
+	const handledResponseIdsRef = useRef(new Set());
 
 	// Initialise Notifications
 	useEffect(() => {
 		const initialiseNotifications = async () => {
 			try {
 				await setupNotificationChannel();
+				await setupNotificationCategories();
 				await requestNotificationPermissions();
 			} catch (error) {
 				console.error("Error setting up notifications:", error);
@@ -42,6 +52,53 @@ const RootLayout = () => {
 
 		initialiseNotifications();
 	}, []);
+
+	// Ensure pre-existing reminders get action buttons once, and handle taps/actions
+	useEffect(() => {
+		if (!isDbReady) return;
+
+		syncPendingTaskRemindersOnce();
+
+		const processResponse = async (response) => {
+			if (!response) return;
+			const responseId = response.notification?.request?.identifier;
+			const dedupeKey = `${responseId ?? ""}:${response.actionIdentifier}`;
+			if (handledResponseIdsRef.current.has(dedupeKey)) return;
+			handledResponseIdsRef.current.add(dedupeKey);
+
+			if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+				const taskId = response.notification?.request?.content?.data?.taskId;
+				if (typeof taskId === "string" && taskId.length > 0) {
+					router.push({ pathname: "/view", params: { id: taskId } });
+				}
+				return;
+			}
+
+			try {
+				await handleNotificationAction(response.actionIdentifier, response.notification);
+			} catch (error) {
+				console.error("Error handling foreground notification action:", error);
+			}
+		};
+
+		Notifications.getLastNotificationResponseAsync()
+			.then((lastResponse) => {
+				if (lastResponse) {
+					processResponse(lastResponse);
+				}
+			})
+			.catch((error) => {
+				console.warn("Failed to read last notification response:", error);
+			});
+
+		const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+			processResponse(response);
+		});
+
+		return () => {
+			subscription.remove();
+		};
+	}, [isDbReady]);
 
 	// Log errors if they occur
 	useEffect(() => {

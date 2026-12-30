@@ -4,10 +4,18 @@ import { Platform } from "react-native";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as Battery from "expo-battery";
 import Constants from "expo-constants";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Temporal } from "@js-temporal/polyfill";
 import type { TaskEntity, Weekday } from "../features/tasks/task.types";
+import { taskService } from "../db/taskService";
 
 export const REMINDERS_CHANNEL_ID = "task-reminders";
+export const REMINDER_CATEGORY_ID = "task-reminder";
+export const ACTION_MARK_DONE = "MARK_DONE";
+export const ACTION_SNOOZE_15 = "SNOOZE_15";
+export const SNOOZE_MINUTES = 15;
+
+const REMINDER_CATEGORY_SYNC_KEY = "reminders_category_synced_v1";
 
 // Maps app Weekday format to expo-notifications weekly trigger format (1 = Sunday, 7 = Saturday)
 const WEEKDAY_MAP: Record<Weekday, number> = {
@@ -22,7 +30,23 @@ const WEEKDAY_MAP: Record<Weekday, number> = {
 
 // In-memory cache to avoid repeated asynchronous bridge calls
 let isChannelInitialized = false;
+let isCategoryInitialized = false;
 let isPermissionGranted: boolean | null = null;
+
+// Lightweight pub/sub so foreground lists refresh when notification actions mutate SQLite
+type TasksChangedListener = () => void;
+const tasksChangedListeners = new Set<TasksChangedListener>();
+
+export function subscribeTasksChanged(listener: TasksChangedListener): () => void {
+	tasksChangedListeners.add(listener);
+	return () => {
+		tasksChangedListeners.delete(listener);
+	};
+}
+
+export function emitTasksChanged(): void {
+	tasksChangedListeners.forEach((listener) => listener());
+}
 
 /**
  * Configure foreground notification presentation behavior.
@@ -57,6 +81,38 @@ export async function setupNotificationChannel(): Promise<void> {
 		isChannelInitialized = true;
 	} catch (error) {
 		console.warn("Failed to set up notification channel:", error);
+	}
+}
+
+/**
+ * Registers the reminder notification category with background Mark Done and Snooze 15m actions.
+ * Cached so it only runs once per app process.
+ */
+export async function setupNotificationCategories(): Promise<void> {
+	if (isCategoryInitialized) {
+		return;
+	}
+
+	try {
+		await Notifications.setNotificationCategoryAsync(REMINDER_CATEGORY_ID, [
+			{
+				identifier: ACTION_MARK_DONE,
+				buttonTitle: "Mark Done",
+				options: {
+					opensAppToForeground: false,
+				},
+			},
+			{
+				identifier: ACTION_SNOOZE_15,
+				buttonTitle: "Snooze 15m",
+				options: {
+					opensAppToForeground: false,
+				},
+			},
+		]);
+		isCategoryInitialized = true;
+	} catch (error) {
+		console.warn("Failed to set up notification categories:", error);
 	}
 }
 
@@ -97,6 +153,10 @@ export async function scheduleTaskReminder(task: TaskEntity): Promise<string | n
 		await setupNotificationChannel();
 	}
 
+	if (!isCategoryInitialized) {
+		await setupNotificationCategories();
+	}
+
 	const hasPermission = await requestNotificationPermissions();
 	if (!hasPermission) {
 		return null;
@@ -124,6 +184,7 @@ export async function scheduleTaskReminder(task: TaskEntity): Promise<string | n
 					title: task.title,
 					body: task.description || "Task reminder",
 					data: { taskId: task.id },
+					categoryIdentifier: REMINDER_CATEGORY_ID,
 				},
 				trigger: {
 					type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -153,6 +214,7 @@ export async function scheduleTaskReminder(task: TaskEntity): Promise<string | n
 						title: task.title,
 						body: task.description || "Recurring task reminder",
 						data: { taskId: task.id },
+						categoryIdentifier: REMINDER_CATEGORY_ID,
 					},
 					trigger: {
 						type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
@@ -316,5 +378,121 @@ export async function cancelAllReminders(): Promise<void> {
 		await Notifications.cancelAllScheduledNotificationsAsync();
 	} catch (error) {
 		console.error("Error cancelling all notifications:", error);
+	}
+}
+
+/**
+ * Schedules a one-shot snooze notification without modifying the task's stored notificationId,
+ * preserving repeating weekly alarms for recurring tasks.
+ */
+export async function scheduleSnoozeReminder(
+	taskId: string,
+	title?: string | null,
+	body?: string | null,
+	minutes: number = SNOOZE_MINUTES
+): Promise<string | null> {
+	if (!isChannelInitialized) {
+		await setupNotificationChannel();
+	}
+	if (!isCategoryInitialized) {
+		await setupNotificationCategories();
+	}
+
+	const hasPermission = await requestNotificationPermissions();
+	if (!hasPermission) {
+		return null;
+	}
+
+	try {
+		const snoozeMs = Temporal.Now.instant().epochMilliseconds + minutes * 60 * 1000;
+		return await Notifications.scheduleNotificationAsync({
+			content: {
+				title: title || "Task reminder",
+				body: body || `Snoozed for ${minutes} min`,
+				data: { taskId },
+				categoryIdentifier: REMINDER_CATEGORY_ID,
+			},
+			trigger: {
+				type: Notifications.SchedulableTriggerInputTypes.DATE,
+				date: new Date(snoozeMs),
+				channelId: REMINDERS_CHANNEL_ID,
+			},
+		});
+	} catch (error) {
+		console.error("Error scheduling snooze reminder:", error);
+		return null;
+	}
+}
+
+/**
+ * Executes a non-navigation notification action (Mark Done / Snooze 15m).
+ * Safe to invoke from both foreground listeners and headless Android background tasks.
+ */
+export async function handleNotificationAction(
+	actionIdentifier: string,
+	notification: Notifications.Notification
+): Promise<boolean> {
+	const rawData = notification?.request?.content?.data;
+	const taskId = typeof rawData?.taskId === "string" ? rawData.taskId : null;
+	const notificationIdentifier = notification?.request?.identifier;
+
+	if (!taskId) {
+		return false;
+	}
+
+	if (actionIdentifier === ACTION_MARK_DONE) {
+		await taskService.updateStatus(taskId, "done");
+
+		const task = await taskService.getTaskById(taskId);
+		if (task?.kind === "one_time" && task.notificationId) {
+			await cancelTaskReminders(task.notificationId);
+			await taskService.updateNotificationId(taskId, null);
+		}
+
+		if (notificationIdentifier) {
+			await Notifications.dismissNotificationAsync(notificationIdentifier).catch(() => {});
+		}
+
+		emitTasksChanged();
+		return true;
+	}
+
+	if (actionIdentifier === ACTION_SNOOZE_15) {
+		const content = notification?.request?.content;
+		await scheduleSnoozeReminder(taskId, content?.title, content?.body, SNOOZE_MINUTES);
+
+		if (notificationIdentifier) {
+			await Notifications.dismissNotificationAsync(notificationIdentifier).catch(() => {});
+		}
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * One-time migration so reminders scheduled before action categories were added
+ * also display Mark Done and Snooze 15m buttons.
+ */
+export async function syncPendingTaskRemindersOnce(): Promise<void> {
+	try {
+		const alreadySynced = await AsyncStorage.getItem(REMINDER_CATEGORY_SYNC_KEY);
+		if (alreadySynced === "1") {
+			return;
+		}
+
+		const tasks = await taskService.getAllTask();
+		for (const task of tasks) {
+			if (task.status === "done") continue;
+			if (!task.notificationId) continue;
+
+			await cancelTaskReminders(task.notificationId);
+			const newId = await scheduleTaskReminder(task);
+			await taskService.updateNotificationId(task.id, newId);
+		}
+
+		await AsyncStorage.setItem(REMINDER_CATEGORY_SYNC_KEY, "1");
+	} catch (error) {
+		console.warn("Failed to sync pending task reminders:", error);
 	}
 }
