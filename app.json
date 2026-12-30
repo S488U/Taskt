@@ -2,7 +2,7 @@
 	"expo": {
 		"name": "Taskt",
 		"slug": "taskt",
-		"version": "0.3.1",
+		"version": "0.3.2",
 		"scheme": "taskt",
 		"web": {
 			"favicon": "./assets/favicon.png"
