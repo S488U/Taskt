@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, View, Animated } from "react-native";
+import { View, Animated } from "react-native";
+import { Pressable } from "react-native-gesture-handler";
 
 interface checkBoxProps {
 	value: boolean;
@@ -22,7 +23,7 @@ const CheckBox = ({ value, onChange }: checkBoxProps) => {
 	};
 
 	return (
-		<Pressable onPress={toggleButton} hitSlop={10} className="items-center justify-center">
+		<Pressable onPress={toggleButton} hitSlop={10}>
 			<View className="border-primary h-7 w-7 items-center justify-center rounded-full border-2">
 				<Animated.View
 					style={{
