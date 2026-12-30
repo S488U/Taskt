@@ -27,7 +27,6 @@ import type { TaskEntity } from "../features/tasks/task.types";
 const AnimatedMaterialIcons = Animated.createAnimatedComponent(MaterialIcons);
 
 const SWIPE_GAP = 6;
-const SWIPE_EDGE_WIDTH = 100;
 const DELETE_THRESHOLD_RATIO = 0.75;
 const FALLBACK_THRESHOLD = 200;
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -158,9 +157,8 @@ const Card: React.FC<CardProps> = ({
 
 	const panConfig = useMemo(
 		() => ({
-			activeOffsetX: [-16, 9999] as [number, number],
+			activeOffsetX: [-16, 16] as [number, number],
 			failOffsetY: [-10, 10] as [number, number],
-			hitSlop: { right: 0, width: SWIPE_EDGE_WIDTH },
 			onActivate: () => {
 				"worklet";
 				if (isDeleting.get()) return;
@@ -193,7 +191,7 @@ const Card: React.FC<CardProps> = ({
 							}
 						)
 					);
-				} else {
+				} else if (dragX.get() !== 0) {
 					dragX.set(
 						withSpring(0, {
 							duration: 300,

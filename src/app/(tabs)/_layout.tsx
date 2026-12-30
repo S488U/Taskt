@@ -174,7 +174,7 @@ const TabLayout = () => {
 			tabBarPosition="bottom"
 			tabBar={(props) => <ExpressiveTabBar {...props} />}
 			screenOptions={{
-				swipeEnabled: true,
+				swipeEnabled: false,
 				animationEnabled: true,
 				lazy: false,
 				sceneStyle: { backgroundColor: "#EEF1F6" },
